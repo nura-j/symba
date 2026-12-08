@@ -2,9 +2,11 @@
 
 import argparse
 from dataclasses import fields
-from typing import List, Type, get_args, get_origin, get_type_hints
+from typing import Callable, List, Type, get_args, get_origin, get_type_hints
 
 from symba.core.config import BaseConfig
+from symba.core.run import (MissingInputError, OutputExistsError, Run,
+                            RunCompletedError)
 
 
 def add_config_arguments(parser: argparse.ArgumentParser,
@@ -49,3 +51,26 @@ def config_from_args(args: argparse.Namespace,
              for setting in fields(config_class)
              if setting.name != "preset" and hasattr(args, setting.name)}
     return getattr(config_class, args.preset)(**given)
+
+
+def run_stage(stage: str, compute: Callable, config_class: Type[BaseConfig],
+              description: str, argv=None) -> int:
+    """Command line of a stage: build the config and call ``compute``.
+
+    ``compute(config, run)`` writes its results through ``run``.
+    """
+    parser = argparse.ArgumentParser(
+        description=description,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_config_arguments(parser, config_class)
+    add_run_arguments(parser)
+    args = parser.parse_args(argv)
+    config = config_from_args(args, config_class)
+    if not config.model:
+        parser.error("--model is needed")
+    try:
+        with Run(stage, config, resume=args.resume, force=args.force) as run:
+            compute(config, run)
+    except (MissingInputError, OutputExistsError, RunCompletedError) as error:
+        parser.error(str(error))
+    return 0

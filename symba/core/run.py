@@ -182,8 +182,11 @@ class Run:
             return json.load(file).get("status", "")
 
     def _check_folder(self) -> None:
+        # A run that stopped before its first result leaves only these files.
         has_files = self.dir.exists() and any(
-            not path.name.startswith(".") for path in self.dir.iterdir())
+            not path.name.startswith(".")
+            and path.name not in (RECORD, "run.log")
+            for path in self.dir.iterdir())
         if not has_files or self.force:
             return
         if not self.resume:

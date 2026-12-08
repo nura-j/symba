@@ -19,7 +19,7 @@ The data are 9,814 English examples for natural language inference (NLI). Each e
 | Specification | neutral | The agency issued a permit to the restaurant owner. | The agency issued a **permit** → **building permit**. |
 | Co-hyponymy | neutral | Mina bought a carton of milk at the grocery store on her way home. | Mina bought a carton of **milk** → **juice**. |
 
-The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, and the code that generates, filters, judges, checks and loads the data.
+The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, the code that generates, filters, judges, checks and loads the data, and the code that loads the four models and measures their accuracy.
 
 ## Setup
 
@@ -28,7 +28,6 @@ git clone https://github.com/nura-j/symba.git
 cd symba
 conda env create -f environment.yml
 conda activate symba
-python -m pytest tests
 ```
 
 An OpenAI key is needed only to generate or judge new examples. The scripts read it from the environment variable `OPENAI_API_KEY`.
@@ -75,6 +74,12 @@ The models are:
 | `qwen2_5_3b_instruct` | Qwen/Qwen2.5-3B-Instruct |
 | `gemma_3_4b_it` | google/gemma-3-4b-it |
 
+Measure the accuracy of a model on the clean and the corrupted prompts. The weights are downloaded from Hugging Face on the first use, and Gemma needs an account that has accepted its terms:
+
+```bash
+python -m symba.scripts.baseline_predictions --model qwen_1_7b
+```
+
 Every script shows its options with `--help`.
 
 ## Outputs
@@ -87,6 +92,7 @@ Every script shows its options with `--help`.
 | `data/generation/` | candidates, accepted and rejected examples, API replies | `generate_examples` | no |
 | `data/judged/` | verdicts, accepted and rejected examples | `judge_examples` | no |
 | `results/preprocessing.json` | counts, errors and warnings for the pairs | `preprocessing` | no |
+| `results/<preset>/<model>/baseline_predictions/` | prediction for every prompt, accuracy per operation | `baseline_predictions` | no |
 
 ## Modules
 
@@ -94,6 +100,7 @@ Every script shows its options with `--help`.
 | --- | --- | --- |
 | `symba/data` | load and check the pairs, cross-validation folds | [docs/data.md](docs/data.md) |
 | `symba/generation` | generate, filter and judge examples, export prompt pairs | [docs/generation.md](docs/generation.md) |
+| `symba/models` | load the models, tokenise prompts, predict labels | [docs/models.md](docs/models.md) |
 
 ## Repository layout
 
@@ -104,9 +111,10 @@ symba/
   core/           names, settings, seeds, run records, statistics
   data/           loading, checks and folds
   generation/     generation, filter, judge and export, with all prompts
+  models/         model loading, tokenising and label predictions
   scripts/        command lines
   visualisation/  report on the pairs an analysis was evaluated on
-tests/            unit tests and a check of the docs
+tests/            unit tests
 ```
 
 ## Citation

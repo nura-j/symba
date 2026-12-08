@@ -34,8 +34,8 @@ class BaseConfig:
 
     model: str = option("", "short model name: " + ", ".join(MODELS))
     model_id: str = option(
-        "", "Hugging Face name or local folder; needed for a model that is "
-            "not in the list")
+        "", "Hugging Face name of a model that is not in the list; "
+            "TransformerLens must support it")
     model_revision: str = option("main", "Hugging Face revision")
 
     operations: List[str] = option(OPERATIONS, "operations to analyse")
@@ -86,7 +86,7 @@ class BaseConfig:
 
     @property
     def hf_name(self) -> str:
-        """Name or folder the model is loaded from."""
+        """Hugging Face name of the model."""
         if self.model_id:
             return self.model_id
         if not self.model:
