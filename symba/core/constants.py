@@ -19,6 +19,8 @@ OPERATION_TO_LABEL = {
     "co_hyponyms": "NEUTRAL",
 }
 
+DOMAINS = ["science", "medicine", "law", "finance", "education", "everyday"]
+
 NLI_LABELS = ["ENTAILMENT", "CONTRADICTION", "NEUTRAL"]
 
 # Activation sites, as named by TransformerLens.

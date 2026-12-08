@@ -1,7 +1,8 @@
 """Settings shared by every module.
 
-Each module extends :class:`BaseConfig` with its settings. The default values
-are those of the partial; ``full()`` evaluates on all held-out pairs.
+Each module extends :class:`BaseConfig` with its settings. ``partial()``, the
+default, evaluates on a fixed number of pairs per operation, and ``full()`` on
+all held-out pairs.
 """
 
 from dataclasses import asdict, dataclass, field
@@ -26,6 +27,8 @@ def option(default: Any, help: str):
 @dataclass
 class BaseConfig:
     """Model, data, folder and execution settings."""
+
+    PRESETS = PRESETS
 
     preset: str = option("partial", "name of the preset")
 
@@ -73,12 +76,12 @@ class BaseConfig:
 
     @classmethod
     def partial(cls, **settings) -> "BaseConfig":
-        """Settings of the partial."""
+        """Evaluate on a fixed number of pairs per operation."""
         return cls(preset="partial", **settings)
 
     @classmethod
     def full(cls, **settings) -> "BaseConfig":
-        """Settings of the partial, evaluated on all held-out pairs."""
+        """Evaluate on all held-out pairs."""
         return cls(preset="full", **settings)
 
     @property

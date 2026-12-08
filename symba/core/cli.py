@@ -4,7 +4,7 @@ import argparse
 from dataclasses import fields
 from typing import List, Type, get_args, get_origin, get_type_hints
 
-from symba.core.config import PRESETS, BaseConfig
+from symba.core.config import BaseConfig
 
 
 def add_config_arguments(parser: argparse.ArgumentParser,
@@ -13,8 +13,10 @@ def add_config_arguments(parser: argparse.ArgumentParser,
 
     Options that are not given keep the value of the preset.
     """
-    parser.add_argument("--preset", choices=PRESETS, default="partial",
-                        help="settings to start from (default: partial)")
+    default = config_class.PRESETS[0]
+    parser.add_argument("--preset", choices=config_class.PRESETS,
+                        default=default,
+                        help=f"settings to start from (default: {default})")
     hints = get_type_hints(config_class)
     for setting in fields(config_class):
         if setting.name == "preset":
