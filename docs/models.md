@@ -1,6 +1,6 @@
 # Models
 
-This guide describes how a model is loaded, how prompts are tokenised, and how the label of a prompt is predicted. The prompt pairs are described in [data.md](data.md).
+This guide describes how a model is loaded, how prompts are tokenised, how the label of a prompt is predicted, and how activations are extracted and read. The prompt pairs are described in [data.md](data.md).
 
 ## Accuracy of a model
 
@@ -52,6 +52,48 @@ print(cache["resid_post", 0].shape)
 
 The predictions are limited to the three label tokens of the prompt. Before a run, the label tokens are compared with the answer words of the prompts, and a tokenizer that does not fit is an error.
 
+## Activations
+
+```bash
+python -m symba.scripts.extract_activations --model qwen_1_7b
+```
+
+The command runs the model on every clean and corrupted prompt, and saves three activations per layer at the last token, where the model gives its answer:
+
+| Component | Activation |
+| --- | --- |
+| `resid_post` | residual stream after the layer |
+| `attn_out` | output of the attention |
+| `mlp_out` | output of the MLP |
+
+The files are in `data/activation_cache/<model>/<component>/`, two per operation: `negation_clean.h5` and `negation_corrupted.h5`, for example. The folder takes about 16 GB for Qwen2.5-3B. The extracted layers and the number of pairs are in `results/partial/qwen_1_7b/extract_activations/extraction_summary.json`. The activations are the same for both presets and need to be extracted once per model.
+
+A run that was stopped continues with the files that are missing when the command is given again. `--force` writes all files again, which is needed after a change of the prompts, because the files are recognised by the ids of the pairs.
+
+The analyses use the difference between the two prompts of a pair:
+
+```python
+from symba.models import cached_layers, load_deltas
+
+pairs = load_dataset(config)["negation"]
+print(cached_layers(config, "resid_post", "negation"))
+deltas = load_deltas(config, "resid_post", "negation", 2, pairs["pair_id"])
+print(deltas.shape)
+```
+
+`load_deltas` returns the corrupted minus the clean activation at one layer, with one row per pair in the order of `pairs`. Files of another model, another revision or other pairs are refused. Each file holds one array, `activations`, with the shape (pairs, layers, model width) in 32-bit floats, and the layers, the ids of the pairs, the model and its revision as attributes.
+
+`last_token_activations` works with any prompts and saves nothing. The result has one array per component, with the shape (prompts, layers, model width):
+
+```python
+from symba.models import last_token_activations
+
+# Uses the model returned by load_model(config) above.
+activations = last_token_activations(
+    model, pairs["clean"].tolist()[:8], ["resid_post", "mlp_out"], [0, 2])
+print(activations["mlp_out"].shape)
+```
+
 ## Options
 
 Every script that runs a model has these options. `--preset` chooses the number of evaluation pairs in analyses that have a limit; the baseline has none.
@@ -77,6 +119,13 @@ Options of `baseline_predictions`:
 | `--batch-size` | 16 | prompts per forward pass |
 | `--resume` | off | continue in a folder that already has files |
 | `--force` | off | run again and overwrite existing results |
+
+`extract_activations` has the same options, and two more:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--components` | resid_post attn_out mlp_out | activations to extract |
+| `--layers` | all | layers to extract, such as `--layers 0 10 20` |
 
 - `--model-revision` takes a branch, a tag or a commit of the Hugging Face repository. With `main`, the newest version is loaded, and a commit keeps the weights, the config and the tokenizer fixed.
 - `--device auto` uses CUDA, then Apple MPS, then the CPU.

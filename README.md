@@ -19,7 +19,7 @@ The data are 9,814 English examples for natural language inference (NLI). Each e
 | Specification | neutral | The agency issued a permit to the restaurant owner. | The agency issued a **permit** → **building permit**. |
 | Co-hyponymy | neutral | Mina bought a carton of milk at the grocery store on her way home. | Mina bought a carton of **milk** → **juice**. |
 
-The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, the code that generates, filters, judges, checks and loads the data, and the code that loads the four models and measures their accuracy.
+The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, the code that generates, filters, judges, checks and loads the data, and the code that loads the four models, measures their accuracy and extracts their activations.
 
 ## Setup
 
@@ -80,6 +80,12 @@ Measure the accuracy of a model on the clean and the corrupted prompts. The weig
 python -m symba.scripts.baseline_predictions --model qwen_1_7b
 ```
 
+Save the activations at the last token of every prompt, which the analyses read:
+
+```bash
+python -m symba.scripts.extract_activations --model qwen_1_7b
+```
+
 Every script shows its options with `--help`.
 
 ## Outputs
@@ -91,8 +97,10 @@ Every script shows its options with `--help`.
 | `data/pairs/` | prompt pairs per model and operation | `export_pairs` | no |
 | `data/generation/` | candidates, accepted and rejected examples, API replies | `generate_examples` | no |
 | `data/judged/` | verdicts, accepted and rejected examples | `judge_examples` | no |
+| `data/activation_cache/` | activations per model, component and operation, about 16 GB for Qwen2.5-3B | `extract_activations` | no |
 | `results/preprocessing.json` | counts, errors and warnings for the pairs | `preprocessing` | no |
 | `results/<preset>/<model>/baseline_predictions/` | prediction for every prompt, accuracy per operation | `baseline_predictions` | no |
+| `results/<preset>/<model>/extract_activations/` | extracted layers and number of pairs | `extract_activations` | no |
 
 ## Modules
 
@@ -100,7 +108,7 @@ Every script shows its options with `--help`.
 | --- | --- | --- |
 | `symba/data` | load and check the pairs, cross-validation folds | [docs/data.md](docs/data.md) |
 | `symba/generation` | generate, filter and judge examples, export prompt pairs | [docs/generation.md](docs/generation.md) |
-| `symba/models` | load the models, tokenise prompts, predict labels | [docs/models.md](docs/models.md) |
+| `symba/models` | load the models, tokenise prompts, predict labels, extract activations | [docs/models.md](docs/models.md) |
 
 ## Repository layout
 
@@ -111,7 +119,7 @@ symba/
   core/           names, settings, seeds, run records, statistics
   data/           loading, checks and folds
   generation/     generation, filter, judge and export, with all prompts
-  models/         model loading, tokenising and label predictions
+  models/         model loading, tokenising, label predictions and activations
   scripts/        command lines
   visualisation/  report on the pairs an analysis was evaluated on
 ```
