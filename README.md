@@ -1,0 +1,128 @@
+# SYMBA
+
+![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
+
+Data and code for the paper *Is Inference Mediated by Distinct Semantic Structures in LLMs? A Mechanistic Interpretation* by Nura Aljaafari, Marco Valentino and André Freitas.
+
+## Overview
+
+Different changes of meaning can lead to the same inference label. Negating a hypothesis and replacing a word with its antonym both turn entailment into contradiction. The paper asks how much language models encode the operation behind a label, beyond the label.
+
+The data are 9,814 English examples for natural language inference (NLI). Each example has a premise, a clean hypothesis that the premise entails, and a corrupted hypothesis in which one span is changed by one of six semantic operations:
+
+| Operation | New label | Premise | Change in the hypothesis |
+| --- | --- | --- | --- |
+| Negation | contradiction | The cashier gave Omar a receipt after he paid for the groceries. | The cashier **gave** → **did not give** Omar a receipt. |
+| Antonymy | contradiction | In its written order, the court granted Elena's request for an extension. | The court **granted** → **denied** Elena's request for an extension. |
+| Quantification | contradiction | Exactly two tablets remained in the sealed sample bottle. | **Exactly two** → **Exactly three** tablets remained in the sample bottle. |
+| Abstraction | neutral | Each daisy in the window box had opened by lunchtime. | Each **daisy** → **flower** in the window box had opened. |
+| Specification | neutral | The agency issued a permit to the restaurant owner. | The agency issued a **permit** → **building permit**. |
+| Co-hyponymy | neutral | Mina bought a carton of milk at the grocery store on her way home. | Mina bought a carton of **milk** → **juice**. |
+
+The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, and the code that generates, filters, judges, checks and loads the data.
+
+## Setup
+
+```bash
+git clone https://github.com/nura-j/symba.git
+cd symba
+conda env create -f environment.yml
+conda activate symba
+python -m pytest tests
+```
+
+An OpenAI key is needed only to generate or judge new examples. The scripts read it from the environment variable `OPENAI_API_KEY`.
+
+## Usage
+
+The examples are in `data/examples.jsonl`. Turn them into prompt pairs for the four models, and check the pairs:
+
+```bash
+python -m symba.scripts.export_pairs
+python -m symba.scripts.preprocessing
+```
+
+Load the pairs of one model with their training and test rows:
+
+```python
+from symba.core import BaseConfig
+from symba.data import load_dataset, load_splits, train_test_indices
+
+config = BaseConfig(model="phi_3")
+pairs = load_dataset(config)["negation"]
+train, test = train_test_indices(pairs, load_splits(config), "negation", 0)
+print(len(pairs), len(train), len(test))
+print(pairs["corrupted"].iloc[0])
+```
+
+```text
+2159 1727 432
+Premise: After reviewing the portfolio, the admissions committee admitted Lena to the architecture program.
+Hypothesis: The admissions committee did not admit Lena to the architecture program.
+Relationship:
+A) NEUTRAL       - the hypothesis is neither supported nor contradicted
+B) ENTAILMENT    - the hypothesis follows from the premise
+C) CONTRADICTION - the hypothesis conflicts with the premise
+Answer (A, B, or C):
+```
+
+The models are:
+
+| Short name | Hugging Face name |
+| --- | --- |
+| `qwen_1_7b` | Qwen/Qwen3-1.7B |
+| `phi_3` | microsoft/Phi-3-mini-4k-instruct |
+| `qwen2_5_3b_instruct` | Qwen/Qwen2.5-3B-Instruct |
+| `gemma_3_4b_it` | google/gemma-3-4b-it |
+
+Every script shows its options with `--help`.
+
+## Outputs
+
+| Path | Content | Written by | In git |
+| --- | --- | --- | --- |
+| `data/examples.jsonl` | the 9,814 examples | `build_examples` | yes |
+| `data/splits/` | five folds per model | `create_splits` | yes |
+| `data/pairs/` | prompt pairs per model and operation | `export_pairs` | no |
+| `data/generation/` | candidates, accepted and rejected examples, API replies | `generate_examples` | no |
+| `data/judged/` | verdicts, accepted and rejected examples | `judge_examples` | no |
+| `results/preprocessing.json` | counts, errors and warnings for the pairs | `preprocessing` | no |
+
+## Modules
+
+| Module | Content | Guide |
+| --- | --- | --- |
+| `symba/data` | load and check the pairs, cross-validation folds | [docs/data.md](docs/data.md) |
+| `symba/generation` | generate, filter and judge examples, export prompt pairs | [docs/generation.md](docs/generation.md) |
+
+## Repository layout
+
+```text
+data/             examples and folds
+docs/             one guide per module
+symba/
+  core/           names, settings, seeds, run records, statistics
+  data/           loading, checks and folds
+  generation/     generation, filter, judge and export, with all prompts
+  scripts/        command lines
+  visualisation/  report on the pairs an analysis was evaluated on
+tests/            unit tests and a check of the docs
+```
+
+## Citation
+
+```bibtex
+@misc{aljaafari2026symba,
+  title  = {Is Inference Mediated by Distinct Semantic Structures in LLMs? A Mechanistic Interpretation},
+  author = {Aljaafari, Nura and Valentino, Marco and Freitas, Andr{\'e}},
+  year   = {2026},
+  url    = {https://github.com/nura-j/symba}
+}
+```
+
+## License
+
+
+## Contact
+
+Nura Aljaafari, nura.aljaafari@manchester.ac.uk
