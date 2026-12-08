@@ -114,7 +114,6 @@ symba/
   models/         model loading, tokenising and label predictions
   scripts/        command lines
   visualisation/  report on the pairs an analysis was evaluated on
-tests/            unit tests
 ```
 
 ## Citation

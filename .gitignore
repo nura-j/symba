@@ -13,6 +13,7 @@ __pycache__/
 /data/judged/
 /data/activation_cache/
 
-# Local tokenizer copies
+# Local only
+/tests/
 /symba_tokenizers/
 /symba_tokenizers.tgz
