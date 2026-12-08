@@ -1,0 +1,6 @@
+Criterion C10: taxonomic correctness.
+
+For abstraction, specification, and co_hyponyms only, judge whether the
+hypernym, hyponym, or sibling relation holds in the stated direction. For other
+operations, pass if this criterion is not applicable. Do not rewrite.
+

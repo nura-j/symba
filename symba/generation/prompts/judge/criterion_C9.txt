@@ -1,0 +1,20 @@
+Criterion C9: operation purity.
+
+Judge only whether the edit from clean hypothesis to modified hypothesis
+instantiates only the stated operation. Compare `clean` and `corrupted`; ignore
+extra supporting clauses that appear only in the premise. If the clean-to-
+corrupted edit also changes quantity, polarity, taxonomy, event structure, or
+another semantic dimension beyond the operation itself, fail it. For negation,
+adding a negation marker to the main predicate is the intended operation and
+should pass if no other clean-to-corrupted semantic change occurs; do not treat
+the truth-conditional polarity flip as an extra event-structure change. For
+antonymy, quantification, abstraction, specification, and co_hyponyms, pass only
+when the edit is pure for that operation. For specification, changing a general
+category such as "medicine" to a subtype such as "antibiotic" is exactly the
+intended operation and should pass C9 if no other clean-to-corrupted semantic
+change occurs.
+
+Example: clean "The researcher stored the sample" to modified "The researcher
+did not store the sample" is pure negation and should pass C9.
+
+Do not rewrite.

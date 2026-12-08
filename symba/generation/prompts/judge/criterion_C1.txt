@@ -1,0 +1,6 @@
+Criterion C1: grammaticality and naturalness.
+
+Judge only whether both the clean and modified hypotheses are grammatical,
+natural English. Return JSON with schema_version, item_id, operation,
+criterion_id, verdict, confidence, and rationale. Do not rewrite the item.
+

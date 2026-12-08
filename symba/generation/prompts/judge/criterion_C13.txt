@@ -1,0 +1,6 @@
+Criterion C13: hypothesis-only artefact.
+
+Judge whether the modified hypothesis alone makes the label guessable without
+the premise. Pass if there is no hypothesis-only artefact. Fail if the modified
+hypothesis alone strongly cues the label. This is a soft flag rather than a hard
+failure. Do not rewrite.

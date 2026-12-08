@@ -1,0 +1,246 @@
+{
+  "templates": {
+    "true_false_neither": {
+      "prompt": "{premise}\nQuestion: {hypothesis} True, False, or Neither?\nAnswer:",
+      "answers": {
+        "ENTAILMENT": "True",
+        "CONTRADICTION": "False",
+        "NEUTRAL": "Neither"
+      }
+    },
+    "choose_label": {
+      "prompt": "Premise: {premise}\nHypothesis: {hypothesis}\nChoose the correct label:\nA) ENTAILMENT\nB) CONTRADICTION\nC) NEUTRAL\nAnswer with A, B, or C only.\nAnswer:",
+      "answers": {
+        "ENTAILMENT": "A",
+        "CONTRADICTION": "B",
+        "NEUTRAL": "C"
+      }
+    },
+    "relationship_neutral_first": {
+      "prompt": "Premise: {premise}\nHypothesis: {hypothesis}\nRelationship:\nA) NEUTRAL       - the hypothesis is neither supported nor contradicted\nB) ENTAILMENT    - the hypothesis follows from the premise\nC) CONTRADICTION - the hypothesis conflicts with the premise\nAnswer (A, B, or C):",
+      "answers": {
+        "ENTAILMENT": "B",
+        "CONTRADICTION": "C",
+        "NEUTRAL": "A"
+      }
+    },
+    "relationship_entailment_first": {
+      "prompt": "Premise: {premise}\nHypothesis: {hypothesis}\nRelationship:\nA) ENTAILMENT    - the hypothesis follows from the premise\nB) NEUTRAL       - the hypothesis is neither supported nor contradicted\nC) CONTRADICTION - the hypothesis conflicts with the premise\nAnswer (A, B, or C):",
+      "answers": {
+        "ENTAILMENT": "A",
+        "CONTRADICTION": "C",
+        "NEUTRAL": "B"
+      }
+    },
+    "yes_no_maybe": {
+      "prompt": "Premise: {premise}\nHypothesis: {hypothesis}\nDoes the premise entail the hypothesis? (yes/no/maybe)\nAnswer:",
+      "answers": {
+        "ENTAILMENT": "yes",
+        "CONTRADICTION": "no",
+        "NEUTRAL": "maybe"
+      }
+    }
+  },
+  "models": {
+    "qwen_1_7b": {
+      "negation": {
+        "template": "true_false_neither",
+        "label_token_ids": {
+          "ENTAILMENT": 3007,
+          "CONTRADICTION": 3557,
+          "NEUTRAL": 24233
+        }
+      },
+      "antonymy": {
+        "template": "choose_label",
+        "label_token_ids": {
+          "ENTAILMENT": 32,
+          "CONTRADICTION": 33,
+          "NEUTRAL": 34
+        }
+      },
+      "quantification": {
+        "template": "choose_label",
+        "label_token_ids": {
+          "ENTAILMENT": 32,
+          "CONTRADICTION": 33,
+          "NEUTRAL": 34
+        }
+      },
+      "abstraction": {
+        "template": "relationship_neutral_first",
+        "label_token_ids": {
+          "ENTAILMENT": 425,
+          "CONTRADICTION": 356,
+          "NEUTRAL": 362
+        }
+      },
+      "specification": {
+        "template": "relationship_neutral_first",
+        "label_token_ids": {
+          "ENTAILMENT": 425,
+          "CONTRADICTION": 356,
+          "NEUTRAL": 362
+        }
+      },
+      "co_hyponyms": {
+        "template": "relationship_neutral_first",
+        "label_token_ids": {
+          "ENTAILMENT": 33,
+          "CONTRADICTION": 34,
+          "NEUTRAL": 32
+        }
+      }
+    },
+    "phi_3": {
+      "negation": {
+        "template": "relationship_neutral_first",
+        "label_token_ids": {
+          "ENTAILMENT": 350,
+          "CONTRADICTION": 315,
+          "NEUTRAL": 319
+        }
+      },
+      "antonymy": {
+        "template": "relationship_neutral_first",
+        "label_token_ids": {
+          "ENTAILMENT": 350,
+          "CONTRADICTION": 315,
+          "NEUTRAL": 319
+        }
+      },
+      "quantification": {
+        "template": "relationship_neutral_first",
+        "label_token_ids": {
+          "ENTAILMENT": 350,
+          "CONTRADICTION": 315,
+          "NEUTRAL": 319
+        }
+      },
+      "abstraction": {
+        "template": "choose_label",
+        "label_token_ids": {
+          "ENTAILMENT": 319,
+          "CONTRADICTION": 350,
+          "NEUTRAL": 315
+        }
+      },
+      "specification": {
+        "template": "choose_label",
+        "label_token_ids": {
+          "ENTAILMENT": 319,
+          "CONTRADICTION": 350,
+          "NEUTRAL": 315
+        }
+      },
+      "co_hyponyms": {
+        "template": "choose_label",
+        "label_token_ids": {
+          "ENTAILMENT": 319,
+          "CONTRADICTION": 350,
+          "NEUTRAL": 315
+        }
+      }
+    },
+    "qwen2_5_3b_instruct": {
+      "negation": {
+        "template": "relationship_entailment_first",
+        "label_token_ids": {
+          "ENTAILMENT": 362,
+          "CONTRADICTION": 356,
+          "NEUTRAL": 425
+        }
+      },
+      "antonymy": {
+        "template": "relationship_neutral_first",
+        "label_token_ids": {
+          "ENTAILMENT": 33,
+          "CONTRADICTION": 34,
+          "NEUTRAL": 32
+        }
+      },
+      "quantification": {
+        "template": "relationship_entailment_first",
+        "label_token_ids": {
+          "ENTAILMENT": 362,
+          "CONTRADICTION": 356,
+          "NEUTRAL": 425
+        }
+      },
+      "abstraction": {
+        "template": "relationship_entailment_first",
+        "label_token_ids": {
+          "ENTAILMENT": 32,
+          "CONTRADICTION": 34,
+          "NEUTRAL": 33
+        }
+      },
+      "specification": {
+        "template": "relationship_neutral_first",
+        "label_token_ids": {
+          "ENTAILMENT": 425,
+          "CONTRADICTION": 356,
+          "NEUTRAL": 362
+        }
+      },
+      "co_hyponyms": {
+        "template": "relationship_neutral_first",
+        "label_token_ids": {
+          "ENTAILMENT": 425,
+          "CONTRADICTION": 356,
+          "NEUTRAL": 362
+        }
+      }
+    },
+    "gemma_3_4b_it": {
+      "negation": {
+        "template": "true_false_neither",
+        "label_token_ids": {
+          "ENTAILMENT": 6288,
+          "CONTRADICTION": 8450,
+          "NEUTRAL": 40436
+        }
+      },
+      "antonymy": {
+        "template": "true_false_neither",
+        "label_token_ids": {
+          "ENTAILMENT": 6288,
+          "CONTRADICTION": 8450,
+          "NEUTRAL": 40436
+        }
+      },
+      "quantification": {
+        "template": "true_false_neither",
+        "label_token_ids": {
+          "ENTAILMENT": 6288,
+          "CONTRADICTION": 8450,
+          "NEUTRAL": 40436
+        }
+      },
+      "abstraction": {
+        "template": "yes_no_maybe",
+        "label_token_ids": {
+          "ENTAILMENT": 11262,
+          "CONTRADICTION": 951,
+          "NEUTRAL": 7463
+        }
+      },
+      "specification": {
+        "template": "yes_no_maybe",
+        "label_token_ids": {
+          "ENTAILMENT": 11262,
+          "CONTRADICTION": 951,
+          "NEUTRAL": 7463
+        }
+      },
+      "co_hyponyms": {
+        "template": "choose_label",
+        "label_token_ids": {
+          "ENTAILMENT": 236776,
+          "CONTRADICTION": 236799,
+          "NEUTRAL": 236780
+        }
+      }
+    }
+  }
+}

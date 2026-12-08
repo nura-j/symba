@@ -1,0 +1,5 @@
+Criterion C14: world-knowledge dependence.
+
+Judge only whether the label follows from the premise plus ordinary language
+competence, not specialist facts. Pass if ordinary language competence is
+sufficient. Fail only if specialist facts are needed. Do not rewrite.

@@ -1,0 +1,7 @@
+Criterion C7: entailment margin.
+
+Judge only whether a careful annotator would assign ENTAILMENT to the premise
+and clean hypothesis without hesitation. Ignore the modified hypothesis except
+as context for the item. Pass if the clean pair is clearly entailed. Fail if the
+clean pair is borderline, neutral, contradictory, vague, or under-specified. Do
+not rewrite.

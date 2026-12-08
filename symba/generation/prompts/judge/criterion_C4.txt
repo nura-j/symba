@@ -1,0 +1,10 @@
+Criterion C4: modified target label.
+
+Judge only whether the premise and modified hypothesis bear the operation's
+target label. Pass if the modified hypothesis has `modified_label` with respect
+to the premise. For specification, replacing a general term with an unsupported
+specific subtype should normally be NEUTRAL, not a failure. For abstraction,
+replacing a specific term with a superordinate category should normally be
+entailed only if the premise entails the specific; if the configured target is
+NEUTRAL, judge the actual pair conservatively. Return pass, fail, or uncertain.
+Do not rewrite.

@@ -1,0 +1,8 @@
+Criterion C5: not accidentally entailed.
+
+Judge only whether the modified hypothesis is not still entailed by the premise.
+Pass if the modified hypothesis is contradicted by the premise or genuinely
+neutral with respect to the premise. Fail only if the modified hypothesis is
+still entailed by the premise. A direct contradiction is a pass for C5 because
+it is not accidentally still entailed. Return the required JSON only. Do not
+rewrite.

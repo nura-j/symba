@@ -1,0 +1,17 @@
+Criterion C8: target-label margin.
+
+Judge only whether a careful annotator would assign the stated modified_label to
+the premise and modified hypothesis without hesitation. Pass if the modified
+pair clearly has the target label. CONTRADICTION must be impossible if the
+premise is true; NEUTRAL must be genuinely undetermined. Fail only if the target
+label is wrong or borderline.
+
+Important label semantics:
+- If the premise says an event happened and the modified hypothesis says the
+  same event did not happen, the correct NLI label is CONTRADICTION, so pass
+  when modified_label is "contradiction".
+- If the premise entails only a general category and the modified hypothesis
+  chooses an unsupported specific subtype, the correct NLI label is NEUTRAL, so
+  pass when modified_label is "neutral".
+
+Do not rewrite.

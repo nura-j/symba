@@ -1,0 +1,6 @@
+Criterion C11: antonym validity.
+
+For antonymy only, judge whether the replacement is a direct, non-gradable,
+context-appropriate antonym rather than a loose contrast. For other operations,
+pass if not applicable. Do not rewrite.
+

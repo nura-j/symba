@@ -1,0 +1,6 @@
+Criterion C12: quantifier validity.
+
+For quantification only, judge whether the quantifier swap flips truth given
+the premise, including scope and monotonicity. For other operations, pass if not
+applicable. Do not rewrite.
+

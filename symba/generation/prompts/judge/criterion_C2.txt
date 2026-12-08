@@ -1,0 +1,5 @@
+Criterion C2: real-world plausibility.
+
+Judge only whether both hypotheses describe plausible real-world situations.
+Return pass, fail, or uncertain with one concise rationale. Do not rewrite.
+

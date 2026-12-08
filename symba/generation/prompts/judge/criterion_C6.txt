@@ -1,0 +1,7 @@
+Criterion C6: exactly one semantic change.
+
+Judge only whether the clean and modified hypotheses differ by exactly one
+necessary semantic edit. For negation, adding the auxiliary words needed to
+express negation, such as "did not", counts as one semantic negation edit rather
+than multiple edits. Extra lexical or syntactic drift beyond the operation
+fails. Do not rewrite.

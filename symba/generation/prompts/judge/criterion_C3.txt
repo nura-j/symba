@@ -1,0 +1,5 @@
+Criterion C3: clean entailment.
+
+Judge only whether the premise unambiguously entails the clean hypothesis.
+Borderline cases fail. Return the required JSON only. Do not rewrite.
+

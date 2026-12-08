@@ -1,0 +1,8 @@
+Criterion C15: ambiguity and vagueness.
+
+Judge only whether pronoun reference, attachment, temporal language, or vague
+wording could license another NLI label. Pass if there is no ambiguity or
+vagueness that could change the label. Fail only when ambiguity could plausibly
+license another NLI label. Do not fail a specification item merely because a
+general category could include the proposed subtype; that is the intended source
+of NEUTRAL unless the wording itself is ambiguous. Do not rewrite.
