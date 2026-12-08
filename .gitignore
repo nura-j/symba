@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+.pytest_cache/
+
+# Editor and system files
+.idea/
+.DS_Store
+
+# Written by the scripts
+/results/
+/data/pairs/
+/data/generation/
+/data/judged/
+/data/activation_cache/
+
+# Local tokenizer copies
+/symba_tokenizers/
+/symba_tokenizers.tgz
