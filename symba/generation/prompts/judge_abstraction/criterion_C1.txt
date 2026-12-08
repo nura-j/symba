@@ -1,0 +1,5 @@
+Criterion C1: grammaticality and naturalness.
+
+Judge only whether the premise, clean hypothesis, and corrupted hypothesis are
+grammatical, natural, plausible English with clear reference. Return the
+required JSON only. Do not rewrite the item.

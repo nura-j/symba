@@ -1,0 +1,11 @@
+Illustrative edit pairs only; do not copy their surrounding sentence frames:
+- negation: "approved" -> "did not approve"
+- antonymy: "accepted" -> "rejected"
+- quantification: "exactly two" -> "exactly five"
+- abstraction: "sparrow" -> "bird"
+- specification: "vehicle" -> "motorcycle"
+- co_hyponyms: "violin" -> "cello"
+
+Create fresh lexical material appropriate to the requested domain. Rotate
+entities, predicates, sentence structures, discourse forms, tense, and premise
+length. Do not reuse a premise or paraphrase an example.

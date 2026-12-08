@@ -1,0 +1,22 @@
+Criterion C16: abstraction monotonicity and premise support.
+
+This is a hard abstraction-only gate. Pass only if every condition holds:
+1. original_span denotes a specific class and modified_span denotes its true
+   hypernym in ordinary language;
+2. the edited term is inside the restrictor of "every", "each", "all", "no",
+   or "none of the";
+3. that quantifier appears identically in the clean and corrupted hypotheses
+   and is not part of the edit;
+4. the premise establishes the universal or negative claim over the specific
+   class used by the clean hypothesis;
+5. every restrictive modifier of that class needed for entailment is preserved
+   from the premise in both hypotheses;
+6. replacing the specific class with its hypernym widens the quantified class,
+   so the corrupted hypothesis states more than the premise establishes;
+7. the corrupted hypothesis is genuinely neutral, neither entailed nor
+   contradicted by the premise.
+
+Fail any upward-entailing hypernym substitution, any unsupported clean
+hypothesis, any changed or dropped modifier, any unclear quantifier scope, or
+any corrupted hypothesis that is still entailed. Return the required JSON only.
+Do not rewrite the item.

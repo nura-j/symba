@@ -1,0 +1,8 @@
+The baseline label is always "entailment". The modified label is
+"contradiction" for negation, antonymy, and quantification, and "neutral" for
+abstraction, specification, and co_hyponyms.
+
+Contradiction means the modified hypothesis is impossible if the premise is
+true, not merely unlikely. Neutral means the modified hypothesis is genuinely
+undetermined by the premise, neither entailed nor contradicted. Use ordinary
+language knowledge only and avoid specialist facts.

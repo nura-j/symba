@@ -1,0 +1,6 @@
+Criterion C9: operation purity.
+
+Judge only whether the clean-to-corrupted edit is a pure abstraction: one
+specific common-noun term is replaced by its true hypernym. The quantifier,
+predicate, polarity, quantity, arguments, and restrictive modifiers must not
+change. Return the required JSON only. Do not rewrite the item.

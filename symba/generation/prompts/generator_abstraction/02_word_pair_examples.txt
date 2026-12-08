@@ -1,0 +1,24 @@
+Illustrative edit pairs only; do not copy their surrounding sentence frames:
+- negation: "approved" -> "did not approve"
+- antonymy: "accepted" -> "rejected"
+- quantification: "exactly two" -> "exactly five"
+- abstraction: "sparrow" -> "bird" (only inside a universal or negative
+  quantifier restrictor)
+- specification: "vehicle" -> "motorcycle"
+- co_hyponyms: "violin" -> "cello"
+
+Abstraction frame illustrations (structure only; invent fresh content):
+- premise: "Every cardiologist at the clinic completed the annual safety
+  audit last week."
+  clean: "Every cardiologist at the clinic completed the audit."
+  corrupted: "Every physician at the clinic completed the audit."  (neutral)
+- premise: "The register shows that no interns attended the safety briefing."
+  clean: "No interns attended the briefing."
+  corrupted: "No employees attended the briefing."  (neutral)
+Vary the quantifier, the syntactic position of the quantified phrase (subject
+or object of the sentence), sentence structure, and domain vocabulary across
+items; do not let a single quantifier or frame dominate the batch.
+
+Create fresh lexical material appropriate to the requested domain. Rotate
+entities, predicates, sentence structures, discourse forms, tense, and premise
+length. Do not reuse a premise or paraphrase an example.

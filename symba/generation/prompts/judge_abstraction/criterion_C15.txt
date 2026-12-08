@@ -1,0 +1,6 @@
+Criterion C15: ambiguity and vagueness.
+
+Judge whether pronoun reference, attachment, quantifier scope, temporal
+language, or vague wording could license another NLI label. For abstraction,
+the scope of the universal or negative quantifier and its restrictor must be
+clear. Return the required JSON only. Do not rewrite the item.

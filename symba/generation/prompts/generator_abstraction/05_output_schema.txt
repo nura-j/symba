@@ -1,0 +1,8 @@
+Return only the structured batch requested by the caller. Each item contains
+these string fields:
+id, premise, clean, corrupted, baseline_label, modified_label, operation,
+original_span, modified_span, domain.
+
+Use lowercase labels. Do not include explanations, markdown, confidence scores,
+or extra fields. IDs must be unique within the response; the pipeline assigns
+the final canonical IDs after validation.

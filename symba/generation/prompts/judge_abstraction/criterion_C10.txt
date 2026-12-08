@@ -1,0 +1,6 @@
+Criterion C10: taxonomic correctness.
+
+For abstraction, judge whether modified_span is a true hypernym of
+original_span in the stated context and direction. The relation must be
+supported by ordinary language knowledge and must not depend on specialist
+facts. Return the required JSON only. Do not rewrite the item.

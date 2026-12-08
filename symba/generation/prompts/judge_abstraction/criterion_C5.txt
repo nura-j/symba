@@ -1,0 +1,7 @@
+Criterion C5: not accidentally entailed.
+
+Judge only whether the corrupted hypothesis is not entailed by the premise.
+For abstraction, explicitly test whether widening the quantified class states
+more than the premise establishes. Fail any abstraction item whose corrupted
+hypothesis follows from the premise. Return the required JSON only. Do not
+rewrite the item.

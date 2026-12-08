@@ -1,0 +1,8 @@
+Criterion C4: modified target label.
+
+Judge only whether the premise and corrupted hypothesis bear the stated
+modified_label. For abstraction, pass only when the specific-to-hypernym edit
+widens the restrictor of an unchanged universal or negative quantifier, making
+the corrupted hypothesis neutral. A hypernym substitution in an ordinary
+upward-entailing position remains entailed and must fail. Return the required
+JSON only. Do not rewrite the item.

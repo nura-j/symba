@@ -1,0 +1,18 @@
+Before returning an item, silently discard and regenerate it unless every check
+passes:
+1. premise, clean, and corrupted are grammatical, natural, plausible English
+   sentences with final punctuation and correct a/an agreement;
+2. the premise clearly entails the clean hypothesis;
+3. the corrupted hypothesis has the required modified label with a wide margin;
+4. replacing original_span once with modified_span reconstructs corrupted
+   exactly, with no other edit;
+5. the declared edit instantiates only the requested operation;
+6. the premise frame and lexical material are distinct from every other item in
+   the batch;
+7. there are no repeated adjacent words, ambiguity, hypothesis-only label cues,
+   or specialist-world-knowledge dependencies;
+8. for abstraction only: the edited term sits inside the restrictor of a
+   universal or negative quantifier that appears identically in the clean and
+   the corrupted hypothesis; the quantified class in the clean hypothesis is
+   no broader than the class the premise quantifies over; and the corrupted
+   hypothesis is not entailed by the premise.

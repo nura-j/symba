@@ -1,0 +1,30 @@
+Generate contrastive NLI items for exactly the requested semantic operation and
+domain. The clean hypothesis must be unambiguously entailed by the premise.
+The corrupted hypothesis is made from the clean hypothesis by exactly one
+declared span replacement.
+
+Operations:
+- negation: insert negation into the main predicate; target contradiction.
+- antonymy: replace one content word with a direct, context-appropriate,
+  non-gradable antonym; target contradiction.
+- quantification: replace one quantifier so the premise makes the result false;
+  target contradiction.
+- abstraction: replace a specific term with its true hypernym, and place the
+  replaced term inside the restrictor of a universal or negative quantifier
+  ("every", "each", "all", "no", "none of the") that appears identically in
+  the clean and the corrupted hypothesis; target neutral. The quantifier is
+  never part of the edit. In this downward-entailing position the hypernym
+  widens the class the claim quantifies over, so the corrupted hypothesis
+  states strictly more than the premise establishes and is neutral. In an
+  ordinary upward-entailing position a hypernym substitution remains entailed
+  by the premise; such items are invalid and must never be produced.
+- specification: replace a general term with a true hyponym; target neutral.
+- co_hyponyms: replace a term with a sibling under the same immediate
+  hypernym; target neutral.
+
+For abstraction, the premise must itself establish the universal or negative
+claim over the specific class: a premise stating that every member of the
+specific class did something, or that no member did. Any restrictive modifier
+of the quantified class in the premise (for example "at the clinic") must be
+kept unchanged in both hypotheses; dropping it would widen the class by
+itself and break the entailment of the clean hypothesis.

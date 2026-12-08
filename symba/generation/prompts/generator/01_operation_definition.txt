@@ -1,0 +1,15 @@
+Generate contrastive NLI items for exactly the requested semantic operation and
+domain. The clean hypothesis must be unambiguously entailed by the premise.
+The corrupted hypothesis is made from the clean hypothesis by exactly one
+declared span replacement.
+
+Operations:
+- negation: insert negation into the main predicate; target contradiction.
+- antonymy: replace one content word with a direct, context-appropriate,
+  non-gradable antonym; target contradiction.
+- quantification: replace one quantifier so the premise makes the result false;
+  target contradiction.
+- abstraction: replace a specific term with its true hypernym; target neutral.
+- specification: replace a general term with a true hyponym; target neutral.
+- co_hyponyms: replace a term with a sibling under the same immediate
+  hypernym; target neutral.

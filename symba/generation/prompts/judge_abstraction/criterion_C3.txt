@@ -1,0 +1,7 @@
+Criterion C3: clean entailment.
+
+Judge only whether the premise unambiguously entails the clean hypothesis. For
+abstraction, the premise must establish the universal or negative claim over
+the same specific class and preserve every restrictive modifier needed by the
+clean hypothesis. Borderline cases fail. Return the required JSON only. Do not
+rewrite the item.

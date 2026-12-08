@@ -1,0 +1,6 @@
+Criterion C6: exactly one semantic change.
+
+Judge only whether replacing original_span once with modified_span reconstructs
+the corrupted hypothesis and creates the sole semantic change. For abstraction,
+the quantifier and all restrictive modifiers must remain unchanged. Return the
+required JSON only. Do not rewrite the item.

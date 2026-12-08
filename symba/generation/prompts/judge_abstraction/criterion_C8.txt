@@ -1,0 +1,7 @@
+Criterion C8: target-label margin.
+
+Judge whether a careful annotator would assign the stated modified_label
+without hesitation. For abstraction, NEUTRAL requires that the premise settles
+the claim about the specific class but leaves the wider hypernym class
+undetermined. Fail entailed, contradicted, or borderline corrupted hypotheses.
+Return the required JSON only. Do not rewrite the item.
