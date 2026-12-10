@@ -19,7 +19,7 @@ The data are 9,814 English examples for natural language inference (NLI). Each e
 | Specification | neutral | The agency issued a permit to the restaurant owner. | The agency issued a **permit** → **building permit**. |
 | Co-hyponymy | neutral | Mina bought a carton of milk at the grocery store on her way home. | Mina bought a carton of **milk** → **juice**. |
 
-The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, the code that generates, filters, judges, checks and loads the data, and the code that loads the four models, measures their accuracy and extracts their activations.
+The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, the code that generates, filters, judges, checks and loads the data, and the code that loads the four models, measures their accuracy and extracts their activations, and the code that analyses the activations.
 
 ## Setup
 
@@ -86,6 +86,13 @@ Save the activations at the last token of every prompt, which the analyses read:
 python -m symba.scripts.extract_activations --model qwen_1_7b
 ```
 
+Classify the operation of every pair from its activations, and test the classification:
+
+```bash
+python -m symba.scripts.classification --model qwen_1_7b
+python -m symba.scripts.classification_stats --model qwen_1_7b
+```
+
 Every script shows its options with `--help`.
 
 ## Outputs
@@ -101,6 +108,8 @@ Every script shows its options with `--help`.
 | `results/preprocessing.json` | counts, errors and warnings for the pairs | `preprocessing` | no |
 | `results/<preset>/<model>/baseline_predictions/` | prediction for every prompt, accuracy per operation | `baseline_predictions` | no |
 | `results/<preset>/<model>/extract_activations/` | extracted layers and number of pairs | `extract_activations` | no |
+| `results/<preset>/<model>/classification/` | accuracy per component and layer, prediction for every pair | `classification` | no |
+| `results/<preset>/<model>/classification_stats/` | bootstrap intervals and permutation test | `classification_stats` | no |
 
 ## Modules
 
@@ -109,6 +118,7 @@ Every script shows its options with `--help`.
 | `symba/data` | load and check the pairs, cross-validation folds | [docs/data.md](docs/data.md) |
 | `symba/generation` | generate, filter and judge examples, export prompt pairs | [docs/generation.md](docs/generation.md) |
 | `symba/models` | load the models, tokenise prompts, predict labels, extract activations | [docs/models.md](docs/models.md) |
+| `symba/representation` | subspaces of the operations, classification and its tests | [docs/representation.md](docs/representation.md) |
 
 ## Repository layout
 
@@ -120,6 +130,7 @@ symba/
   data/           loading, checks and folds
   generation/     generation, filter, judge and export, with all prompts
   models/         model loading, tokenising, label predictions and activations
+  representation/ subspaces and analyses of the activations
   scripts/        command lines
   visualisation/  report on the pairs an analysis was evaluated on
 ```
