@@ -38,6 +38,35 @@ At the layer of the residual stream with the best balanced accuracy, the command
 
 The permutation test fits the subspaces with randomized SVD, because it fits them 30,000 times with the defaults; the observed value with the exact fit is reported beside it. The command needs the results of `classification` unless the layer is given with `--stats-layer`. The results are in `classification_stats/classification_stats.json`.
 
+## Relation controls
+
+Negation, antonymy and quantification lead to contradiction, and the other three operations to neutral. A component that encodes only the relation could then look like one that encodes the operation. These controls measure what is left when the relation is fixed or removed:
+
+```bash
+python -m symba.scripts.label_controls --model qwen_1_7b
+```
+
+The command writes `label_controls/label_controls.json`, with four results per component and layer:
+
+| Key | Control |
+| --- | --- |
+| `within_label` | the classification above, among the three operations of one relation |
+| `label_probe` | classification of the relation from the full differences, with the same classifier |
+| `residualised_selectivity` | selectivity of each operation's subspace (see below) before and after the relation subspace is removed from all differences; fold 0 is the test fold |
+| `label_direction_features` | classification of the six operations from coordinates in the relation subspace alone |
+
+The relation subspace is fitted on the training folds: the mean difference of each relation, centred, gives its first basis vector. It has two basis vectors, and with two relations the second one belongs to a singular value of zero.
+
+The selectivity of an operation's subspace is the mean share of its test differences' squared norm that lies inside the subspace, divided by the same share averaged over the other operations, each operation counting equally.
+
+## Surface control
+
+```bash
+python -m symba.scripts.surface_controls --model qwen_1_7b
+```
+
+The command asks how well the text alone tells the operations apart. Each pair is described by four numbers: the length difference of the two prompts, the word overlap of the two prompts, and the lengths of the replaced span and of its replacement. A logistic regression is evaluated with five stratified folds drawn with the split seed, which are not the folds of the other analyses. The command needs only the pairs and writes `surface_controls/surface_controls.json`.
+
 ## Use in Python
 
 ```python
@@ -63,7 +92,7 @@ print(result["mean_balanced_accuracy"], result["per_operation_recall"])
 
 ## Options
 
-`classification` and `classification_stats` have the [options of every script that runs a model](models.md#options) and these:
+`classification`, `classification_stats`, `label_controls` and `surface_controls` have the [options of every script that runs a model](models.md#options) and these:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
