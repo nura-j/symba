@@ -38,6 +38,36 @@ At the layer of the residual stream with the best balanced accuracy, the command
 
 The permutation test fits the subspaces with randomized SVD, because it fits them 30,000 times with the defaults; the observed value with the exact fit is reported beside it. The command needs the results of `classification` unless the layer is given with `--stats-layer`. The results are in `classification_stats/classification_stats.json`.
 
+## Selectivity
+
+```bash
+python -m symba.scripts.selectivity --model qwen_1_7b
+```
+
+The selectivity of an operation's subspace compares how much of that operation's differences the subspace holds with how much of the other operations' differences it holds. For each test difference, the share of its squared norm inside the subspace is computed. The selectivity is the mean share over the operation's test differences divided by the mean share of the other operations, each of which counts equally. A value of 1 means that the subspace holds as much of the other operations as of the operation it was fitted to.
+
+The subspaces are fitted on the training folds of fold 0 and evaluated on its test fold. Each selectivity is compared with the same ratio for 1,000 random subspaces of the same rank (`--null-subspaces`), which gives a one-sided p-value. The same random subspaces serve all six operations.
+
+The command writes two files to `selectivity/`:
+
+| File | Content |
+| --- | --- |
+| `selectivity_results.json` | per component, layer and operation: `rho` (the selectivity), the mean shares of the operation and of the others, Cohen's d between the two groups of shares, the p-value and a summary of the null distribution |
+| `statistics_summary.json` | per component, the layer with the highest selectivity averaged over the operations, and the Holm correction of the p-values of all operations at these layers |
+
+## Captured energy and rank sweep
+
+Two commands repeat the analyses at the ranks 1, 2, 4, 8 and 16 (`--ranks`). The subspace of the largest rank is fitted once, and a smaller one is its first basis vectors.
+
+```bash
+python -m symba.scripts.explained_variance --model qwen_1_7b
+python -m symba.scripts.rank_sensitivity --model qwen_1_7b
+```
+
+`explained_variance` measures how much of the differences each operation's subspace captures, on fold 0: the share of the energy (squared norm) of the training differences inside the subspace, and the same share for the test differences. `explained_variance/explained_variance.json` holds both shares per component, layer, operation and rank, with the first values of the spectrum: each singular value squared, divided by the total energy.
+
+`rank_sensitivity` repeats the classification and the selectivity at every rank. `rank_sensitivity/rank_sensitivity.json` holds, per component, layer and rank, the classification results (as in `classification_results.json`) and the selectivity of each operation. No rank is chosen from these results. The file is saved after every layer; when a run stops, `--resume` continues it and skips the layers that are in the file already.
+
 ## Relation controls
 
 Negation, antonymy and quantification lead to contradiction, and the other three operations to neutral. A component that encodes only the relation could then look like one that encodes the operation. These controls measure what is left when the relation is fixed or removed:
@@ -52,12 +82,10 @@ The command writes `label_controls/label_controls.json`, with four results per c
 | --- | --- |
 | `within_label` | the classification above, among the three operations of one relation |
 | `label_probe` | classification of the relation from the full differences, with the same classifier |
-| `residualised_selectivity` | selectivity of each operation's subspace (see below) before and after the relation subspace is removed from all differences; fold 0 is the test fold |
+| `residualised_selectivity` | [selectivity](#selectivity) of each operation's subspace before and after the relation subspace is removed from all differences; fold 0 is the test fold |
 | `label_direction_features` | classification of the six operations from coordinates in the relation subspace alone |
 
 The relation subspace is fitted on the training folds: the mean difference of each relation, centred, gives its first basis vector. It has two basis vectors, and with two relations the second one belongs to a singular value of zero.
-
-The selectivity of an operation's subspace is the mean share of its test differences' squared norm that lies inside the subspace, divided by the same share averaged over the other operations, each operation counting equally.
 
 ## Surface control
 
@@ -92,17 +120,19 @@ print(result["mean_balanced_accuracy"], result["per_operation_recall"])
 
 ## Options
 
-`classification`, `classification_stats`, `label_controls` and `surface_controls` have the [options of every script that runs a model](models.md#options) and these:
+The commands of this guide have the [options of every script that runs a model](models.md#options) and these:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--components` | resid_post attn_out mlp_out | activations to analyse |
 | `--layers` | all | layers to analyse (default: all in the cache) |
 | `--rank` | 4 | dimensions of the subspace of an operation |
+| `--ranks` | 1 2 4 8 16 | ranks of the rank sweep and the captured energy |
+| `--null-subspaces` | 1000 | random subspaces of the null distribution of the selectivity |
 | `--random-controls` | 10 | random subspaces the classification is compared with |
 | `--stats-component` | resid_post | activation of the classification tests |
 | `--stats-layer` | best | layer of the classification tests |
 | `--bootstrap-samples` | 10000 | samples of the bootstrap |
 | `--permutations` | 1000 | label permutations of the classification test |
 
-`--seed` sets the seed of the classifier, of the random subspaces, of the bootstrap and of the permutations.
+`--seed` sets the seed of the classifier, of all random subspaces, of the bootstrap and of the permutations.

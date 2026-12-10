@@ -25,6 +25,10 @@ class RepresentationConfig(BaseConfig):
     layers: List[int] = option([], "layers to analyse (default: all in the "
                                    "cache)")
     rank: int = option(4, "dimensions of the subspace of an operation")
+    ranks: List[int] = option([1, 2, 4, 8, 16], "ranks of the rank sweep "
+                                                 "and the captured energy")
+    null_subspaces: int = option(
+        1000, "random subspaces of the null distribution of the selectivity")
     random_controls: int = option(
         10, "random subspaces the classification is compared with")
     stats_component: str = option(
@@ -43,8 +47,8 @@ class RepresentationConfig(BaseConfig):
         if unknown:
             raise ValueError(f"unknown components {unknown}; "
                              f"choose from {COMPONENTS}")
-        if self.rank < 1:
-            raise ValueError("rank must be at least 1")
+        if self.rank < 1 or min(self.ranks, default=0) < 1:
+            raise ValueError("ranks must be at least 1")
         if self.random_controls < 2:
             raise ValueError("random_controls must be at least 2")
 
@@ -73,6 +77,20 @@ class Subspace:
     def coordinates(self, rows: np.ndarray) -> np.ndarray:
         """Coordinates of the rows in the basis."""
         return rows @ self.basis.T
+
+    def first(self, rank: int) -> "Subspace":
+        """Subspace of the first ``rank`` basis vectors of this fit."""
+        rank = max(1, min(int(rank), self.basis.shape[0]))
+        return Subspace(self.basis[:rank].copy(), self.singular_values,
+                        self.total_energy)
+
+    def captured_energy(self) -> float:
+        """Share of the energy of the fitted deltas inside the subspace."""
+        if self.total_energy <= 0:
+            return 0.0
+        rank = self.basis.shape[0]
+        return float((self.singular_values ** 2)[:rank].sum()
+                     / self.total_energy)
 
 
 def fit_subspace(deltas: np.ndarray, rank: int) -> Subspace:

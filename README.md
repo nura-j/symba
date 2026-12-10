@@ -93,6 +93,19 @@ python -m symba.scripts.classification --model qwen_1_7b
 python -m symba.scripts.classification_stats --model qwen_1_7b
 ```
 
+Measure how selective the subspace of each operation is, with Holm-corrected tests:
+
+```bash
+python -m symba.scripts.selectivity --model qwen_1_7b
+```
+
+Repeat the analyses at several ranks of the subspaces:
+
+```bash
+python -m symba.scripts.explained_variance --model qwen_1_7b
+python -m symba.scripts.rank_sensitivity --model qwen_1_7b
+```
+
 Control the classification for the relation of the pairs and for the text alone:
 
 ```bash
@@ -117,6 +130,9 @@ Every script shows its options with `--help`.
 | `results/<preset>/<model>/extract_activations/` | extracted layers and number of pairs | `extract_activations` | no |
 | `results/<preset>/<model>/classification/` | accuracy per component and layer, prediction for every pair | `classification` | no |
 | `results/<preset>/<model>/classification_stats/` | bootstrap intervals and permutation test | `classification_stats` | no |
+| `results/<preset>/<model>/selectivity/` | selectivity per component, layer and operation, best layers and Holm correction | `selectivity` | no |
+| `results/<preset>/<model>/explained_variance/` | captured energy per component, layer, operation and rank | `explained_variance` | no |
+| `results/<preset>/<model>/rank_sensitivity/` | classification and selectivity per rank | `rank_sensitivity` | no |
 | `results/<preset>/<model>/label_controls/` | relation controls per component and layer | `label_controls` | no |
 | `results/<preset>/<model>/surface_controls/` | accuracy from the text alone | `surface_controls` | no |
 
@@ -127,7 +143,7 @@ Every script shows its options with `--help`.
 | `symba/data` | load and check the pairs, cross-validation folds | [docs/data.md](docs/data.md) |
 | `symba/generation` | generate, filter and judge examples, export prompt pairs | [docs/generation.md](docs/generation.md) |
 | `symba/models` | load the models, tokenise prompts, predict labels, extract activations | [docs/models.md](docs/models.md) |
-| `symba/representation` | subspaces of the operations, classification, its tests and controls | [docs/representation.md](docs/representation.md) |
+| `symba/representation` | subspaces of the operations, classification, its tests and controls, selectivity, captured energy, rank sweep | [docs/representation.md](docs/representation.md) |
 
 ## Repository layout
 
