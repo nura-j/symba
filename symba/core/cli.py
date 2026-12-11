@@ -54,10 +54,12 @@ def config_from_args(args: argparse.Namespace,
 
 
 def run_stage(stage: str, compute: Callable, config_class: Type[BaseConfig],
-              description: str, argv=None) -> int:
+              description: str, argv=None, needs_model: bool = True) -> int:
     """Command line of a stage: build the config and call ``compute``.
 
-    ``compute(config, run)`` writes its results through ``run``.
+    ``compute(config, run)`` writes its results through ``run``. A stage
+    that combines several models has ``needs_model`` false; its results are
+    in ``results/<preset>/<stage>``.
     """
     parser = argparse.ArgumentParser(
         description=description,
@@ -66,7 +68,7 @@ def run_stage(stage: str, compute: Callable, config_class: Type[BaseConfig],
     add_run_arguments(parser)
     args = parser.parse_args(argv)
     config = config_from_args(args, config_class)
-    if not config.model:
+    if needs_model and not config.model:
         parser.error("--model is needed")
     try:
         with Run(stage, config, resume=args.resume, force=args.force) as run:

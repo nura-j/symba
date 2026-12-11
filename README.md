@@ -19,7 +19,7 @@ The data are 9,814 English examples for natural language inference (NLI). Each e
 | Specification | neutral | The agency issued a permit to the restaurant owner. | The agency issued a **permit** → **building permit**. |
 | Co-hyponymy | neutral | Mina bought a carton of milk at the grocery store on her way home. | Mina bought a carton of **milk** → **juice**. |
 
-The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, the code that generates, filters, judges, checks and loads the data, and the code that loads the four models, measures their accuracy and extracts their activations, and the code that analyses the activations.
+The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, the code that generates, filters, judges, checks and loads the data, and the code that loads the four models, measures their accuracy and extracts their activations, the code that analyses the activations, and the code that steers the models.
 
 ## Setup
 
@@ -113,6 +113,17 @@ python -m symba.scripts.label_controls --model qwen_1_7b
 python -m symba.scripts.surface_controls --model qwen_1_7b
 ```
 
+Steer the model with the direction of each operation, test the steering, and measure transfer between operations (the Holm correction needs all four models):
+
+```bash
+python -m symba.scripts.steering --model qwen_1_7b
+python -m symba.scripts.relative_steering --model qwen_1_7b
+python -m symba.scripts.steering_stats --model qwen_1_7b
+python -m symba.scripts.cross_operation --model qwen_1_7b
+python -m symba.scripts.transfer_stats --model qwen_1_7b
+python -m symba.scripts.transfer_holm
+```
+
 Every script shows its options with `--help`.
 
 ## Outputs
@@ -135,6 +146,11 @@ Every script shows its options with `--help`.
 | `results/<preset>/<model>/rank_sensitivity/` | classification and selectivity per rank | `rank_sensitivity` | no |
 | `results/<preset>/<model>/label_controls/` | relation controls per component and layer | `label_controls` | no |
 | `results/<preset>/<model>/surface_controls/` | accuracy from the text alone | `surface_controls` | no |
+| `results/<preset>/<model>/steering/`, `relative_steering/` | steering results per operation, direction, layer, strength and regime | `steering`, `relative_steering` | no |
+| `results/<preset>/<model>/steering_stats/` | margin change of every pair at the best layers, with tests | `steering_stats` | no |
+| `results/<preset>/<model>/cross_operation/` | transfer matrix with the margin change of every pair | `cross_operation` | no |
+| `results/<preset>/<model>/transfer_stats/` | statistics of the transfer matrix and the relation test | `transfer_stats` | no |
+| `results/<preset>/transfer_holm/` | Holm correction of the relation tests over models | `transfer_holm` | no |
 
 ## Modules
 
@@ -144,6 +160,7 @@ Every script shows its options with `--help`.
 | `symba/generation` | generate, filter and judge examples, export prompt pairs | [docs/generation.md](docs/generation.md) |
 | `symba/models` | load the models, tokenise prompts, predict labels, extract activations | [docs/models.md](docs/models.md) |
 | `symba/representation` | subspaces of the operations, classification, its tests and controls, selectivity, captured energy, rank sweep | [docs/representation.md](docs/representation.md) |
+| `symba/causal` | steering, its tests, transfer between operations | [docs/causal.md](docs/causal.md) |
 
 ## Repository layout
 
@@ -151,6 +168,7 @@ Every script shows its options with `--help`.
 data/             examples and folds
 docs/             one guide per module
 symba/
+  causal/         steering and transfer between operations
   core/           names, settings, seeds, run records, statistics
   data/           loading, checks and folds
   generation/     generation, filter, judge and export, with all prompts
