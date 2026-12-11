@@ -33,12 +33,17 @@ The command also writes the tables of the thesis that the paper does not have. T
 | `thesis_steering_peaks` | operation, layer and margin change with its 95% interval at the peak of each direction type | `relative_steering`, `steering_stats` |
 | `thesis_steering_intervals` | the same for the CAA direction of each operation, with flips over pairs answered correctly and a Clopper–Pearson interval of the flip rate | `relative_steering`, `steering_stats` |
 | `thesis_pruning_intervals` | retained head fraction, retention and removal with their bootstrap intervals | `subnetwork_pruning`, `pruning_stats` |
+| `thesis_rq1_intervals` | the `rq1` table with stratified intervals and the surface control | `classification_stats` and the `rq1` sources |
+| `thesis_classification_contrasts` | subspace minus differences, random subspaces and surface features, with paired intervals | `classification_stats` |
+| `thesis_transfer_intervals` | same- minus different-relation transfer with its bootstrap interval | `transfer_stats` |
+
+The two classification tables need `classification_stats` at the cell of the `rq1` table; for Gemma-4B that is the MLP output, which needs `--stats-component mlp_out`. A model whose `classification_stats` is at another cell is left out, and `tables.json` says so.
 
 The intervals of the margin changes are the bootstrap intervals of `steering_stats` when it tested the peak's layer. `steering_stats` tests one layer per operation (see [causal.md](causal.md#tests-of-the-steering)); at another layer the interval is a Student-t interval from the mean and standard deviation that `relative_steering` saved, marked with a dagger.
 
 The best classification layer is the layer of the residual stream with the highest subspace balanced accuracy. The best selectivity layer is the one that `selectivity` records in `statistics_summary.json`. In the paper, the RQ1 and recall rows of Gemma-4B come from the MLP output; `--rq1-components` sets such exceptions as `model:component` pairs (by default `gemma_3_4b_it:mlp_out`).
 
-Pruning ratios are left out, with a dagger, when the full model's margin change on the held-out pairs is below `--unstable-effect` (default 0.01), because a ratio to a near-zero effect is not stable.
+Pruning ratios are left out, with a dagger, when `pruning_stats` marks the operation unstable: the bootstrap interval of the full model's margin change includes zero. Without the results of `pruning_stats`, the rule is a full-model change below `--unstable-effect` (default 0.01).
 
 ## Figures
 
@@ -83,7 +88,7 @@ if table is not None:
 | `--models` | all four | models of the tables and figures, in their order |
 | `--rq1-components` | `gemma_3_4b_it:mlp_out` | `model:component` pairs whose RQ1 and recall rows come from another component than the residual stream |
 | `--steering-strength` | 2.0 | relative strength of the steering tables |
-| `--unstable-effect` | 0.01 | full-model margin change below which pruning ratios are left out |
+| `--unstable-effect` | 0.01 | without `pruning_stats`: full-model margin change below which pruning ratios are left out |
 | `--examples` | `data/examples.jsonl` | file of the examples |
 | `--lens-bootstrap` | 1000 | bootstrap samples of the intervals around the logit-lens curves |
 | `--seed` | 42 | seed of the bootstrap |

@@ -2,8 +2,8 @@
 of all models.
 
 Each table is written as ``<name>.tex`` (the layout of the paper or the
-thesis) and ``<name>.csv`` (the same numbers). Models whose results are missing are left
-out of a table, with a message.
+thesis) and ``<name>.csv`` (the same numbers). Models whose results are
+missing are left out of a table, with a message.
 """
 
 import json
@@ -48,8 +48,8 @@ class PaperConfig(BaseConfig):
     steering_strength: float = option(2.0, "relative strength of the "
                                            "steering tables")
     unstable_effect: float = option(
-        0.01, "full-model margin change below which pruning ratios are "
-              "left out")
+        0.01, "without pruning_stats: full-model margin change below which "
+              "pruning ratios are left out")
     examples: str = option("data/examples.jsonl", "file of the examples")
     lens_bootstrap: int = option(
         1000, "bootstrap samples of the intervals around the logit-lens "
@@ -88,6 +88,8 @@ def _dot(value: float, digits: int = 2, short_one: bool = True) -> str:
     text = fixed(value, digits)
     if short_one and text.startswith("1.") and set(text[2:]) == {"0"}:
         return "1.0"
+    if text.startswith("-0."):
+        return "-" + text[2:]
     return text[1:] if text.startswith("0.") else text
 
 
@@ -464,6 +466,26 @@ def steering_table(results: Results) -> Optional[Table]:
         cell, star=True)
 
 
+def _unstable(results: Results, model: str, pruning: Dict,
+              operation: str) -> bool:
+    """Whether the pruning ratios of an operation are left out: when the
+    interval of the full-model effect in pruning_stats includes zero, or,
+    without pruning_stats, when the full-model change is below
+    ``unstable_effect``."""
+    tests = results.json(model, "pruning_stats", "pruning_stats.json")
+    effects = ((tests or {}).get("operations", {}).get(operation, {})
+               .get("effects"))
+    if effects is not None:
+        return not effects["stable"]
+    return abs(pruning["full_test_margin_change"][operation]) < \
+        results.config.unstable_effect
+
+
+UNSTABLE_NOTE = ("the full-model margin change is unstable: its bootstrap "
+                 "interval includes zero (or, without pruning\\_stats, it is "
+                 "below {limit}); ratios left out")
+
+
 def pruning_table(results: Results) -> Optional[Table]:
     """Retained head fraction / faithfulness / completeness."""
     limit = results.config.unstable_effect
@@ -477,7 +499,7 @@ def pruning_table(results: Results) -> Optional[Table]:
         def values(operation):
             result = pruning["operations"][operation]
             share = _dot(result["retained_fraction"], short_one=False)
-            if abs(pruning["full_test_margin_change"][operation]) < limit:
+            if _unstable(results, model, pruning, operation):
                 return f"{share}/--$^{{\\dagger}}$/--$^{{\\dagger}}$"
             retention = result["faithfulness"]["retention"]
             complete = result["completeness"]["completeness"]
@@ -488,8 +510,8 @@ def pruning_table(results: Results) -> Optional[Table]:
     return _per_operation(
         results, "pruning_full", "tab:pruning_full",
         "Structured pruning per model and operation: retained head fraction "
-        "/ faithfulness / completeness. $^{\\dagger}$: full-model margin "
-        f"change below {limit} on the held-out pairs; ratios left out.",
+        "/ faithfulness / completeness. $^{\\dagger}$: "
+        + UNSTABLE_NOTE.format(limit=limit) + ".",
         cell, star=True)
 
 
@@ -815,8 +837,7 @@ def pruning_intervals_table(results: Results) -> Optional[Table]:
             test = tests["operations"][operation]
             keep, remove = test["faithfulness_retention"], \
                 test["completeness"]
-            unstable = abs(pruning["full_test_margin_change"][operation]) \
-                < limit
+            unstable = _unstable(results, model, pruning, operation)
             records.append({"model": model, "operation": operation,
                             "head_fraction": share, "unstable": unstable,
                             **{f"retention_{key}": keep[key]
@@ -838,9 +859,146 @@ def pruning_intervals_table(results: Results) -> Optional[Table]:
                          "Retention [95\\% CI]", "Removal [95\\% CI]"],
                 groups,
                 "Pruning retention and removal with paired percentile "
-                f"bootstrap intervals. Ratios are left out where the "
-                f"full-model margin change is below {limit}.",
+                "bootstrap intervals. ``--'': "
+                + UNSTABLE_NOTE.format(limit=limit) + ".",
                 "symba:tab:pruning-intervals")}
+
+
+def _signed_dot(value: float, digits: int = 3) -> str:
+    """Signed number without the leading zero: ``+.081``, ``-.030``."""
+    text = _dot(abs(value), digits, short_one=False)
+    return ("-" if value < 0 and text.strip("0.") else "+") + text
+
+
+def _stats_cell(results: Results, model: str) -> Optional[Dict]:
+    """The stratified intervals of classification_stats, when it was run at
+    the cell of the RQ1 table."""
+    classification = results.json(model, "classification",
+                                  "classification_results.json")
+    stats_ = results.json(model, "classification_stats",
+                          "classification_stats.json")
+    if not (classification and stats_ and "stratified" in stats_):
+        return None
+    component = _components(results.config).get(model, "resid_post")
+    layer = int(best_classification_layer(classification, component))
+    if (stats_["component"], int(stats_["layer"])) != (component, layer):
+        results.missing.append(
+            f"{model}: classification_stats is at {stats_['component']} "
+            f"layer {stats_['layer']}; the table needs {component} layer "
+            f"{layer} (--stats-component, --stats-layer)")
+        return None
+    return {"component": component, "layer": layer,
+            **stats_["stratified"]}
+
+
+def _cell(interval: Dict[str, float]) -> str:
+    return (f"\\makecell[r]{{{_dot(interval['point'], 3)}\\\\"
+            f"\\scriptsize[{_dot(interval['ci_lo'], 3)}, "
+            f"{_dot(interval['ci_hi'], 3)}]}}")
+
+
+def rq1_intervals_table(results: Results) -> Optional[Table]:
+    """The RQ1 table with stratified intervals and the surface control."""
+    base = rq1_table(results)
+    if base is None:
+        return None
+    rows, records = [], []
+    for record in base["records"]:
+        cell = _stats_cell(results, record["model"])
+        if cell is None:
+            continue
+        top = OPERATION_NAMES[record["top_operation"]]
+        records.append({**record, **{
+            f"{name}_{key}": cell[name][key]
+            for name in ("subspace", "raw", "random", "surface")
+            for key in ("point", "ci_lo", "ci_hi")}})
+        rows.append([MODEL_NAMES[record["model"]]]
+                    + [_cell(cell[name]) for name in
+                       ("subspace", "raw", "random", "surface")]
+                    + [f"{fixed(record['mean_rho'], 1)} "
+                       f"({record['rho_layer']}/{record['layers']})",
+                       f"{top} ({fixed(record['top_rho'], 1)})",
+                       _dot(record["captured_energy"], 2)
+                       if record["captured_energy"] == record[
+                           "captured_energy"] else "--"])
+    if not rows:
+        return None
+    return {"name": "thesis_rq1_intervals", "records": records,
+            "latex": _latex(
+                "@{}lrrrrllr@{}",
+                ["Model", "Subspace", "Raw", "Random", "Surface",
+                 "$\\bar{\\rho}$ (layer)", "Top operation ($\\rho$)",
+                 "$\\mathrm{EV}_{k=4}$"], rows,
+                "Operation--representation summary at the selected layer "
+                "per model: balanced accuracy averaged over folds with 95\\% "
+                "intervals that resample pairs within operation and fold. "
+                "Raw uses the full differences, Random the mean over the "
+                "random projections, and Surface the text alone.",
+                "symba:tab:rq1-summary", resize=True,
+                extra_header="& \\multicolumn{4}{c}{Balanced accuracy "
+                             "[95\\% CI]} & & & \\\\\n"
+                             "\\cmidrule(lr){2-5}")}
+
+
+def classification_contrasts_table(results: Results) -> Optional[Table]:
+    """Subspace minus each comparator, with paired intervals."""
+    names = (("raw", "Full-dimensional"), ("random", "Random mean"),
+             ("surface", "Surface features"))
+    rows, records = [], []
+    for model in results.config.models:
+        cell = _stats_cell(results, model)
+        if cell is None:
+            continue
+        contrasts = cell["contrasts"]
+        values = [contrasts[f"subspace_minus_{name}"] for name, _ in names]
+        records.append({"model": model, **{
+            f"minus_{name}_{key}": value[key]
+            for (name, _), value in zip(names, values)
+            for key in ("point", "ci_lo", "ci_hi")}})
+        rows.append([MODEL_NAMES[model]] + [
+            f"${_signed_dot(value['point'])}\\ [{_signed_dot(value['ci_lo'])}"
+            f", {_signed_dot(value['ci_hi'])}]$".replace("[+", "[")
+            .replace(", +", ", ") for value in values])
+    if not rows:
+        return None
+    return {"name": "thesis_classification_contrasts", "records": records,
+            "latex": _latex(
+                "@{}lccc@{}", ["Model"] + [title for _, title in names], rows,
+                "Paired balanced-accuracy contrasts at the cells of "
+                "Table~\\ref{symba:tab:rq1-summary}: subspace score minus "
+                "the comparator, with a stratified bootstrap interval that "
+                "resamples the same pairs for both classifiers.",
+                "symba:tab:classification-contrasts",
+                extra_header="& \\multicolumn{3}{c}{Subspace minus "
+                             "comparator [95\\% CI]} \\\\\n"
+                             "\\cmidrule(lr){2-4}")}
+
+
+def transfer_intervals_table(results: Results) -> Optional[Table]:
+    """Same- minus different-relation transfer with its interval."""
+    rows, records = [], []
+    for model in results.config.models:
+        transfer = results.json(model, "transfer_stats",
+                                "transfer_stats.json")
+        interval = (transfer or {}).get("same_vs_cross_label_bootstrap")
+        if not interval or "error" in interval:
+            continue
+        records.append({"model": model, **interval})
+        rows.append([MODEL_NAMES[model],
+                     f"${_signed_dot(interval['estimate'], 4)}$",
+                     f"$[{_dot(interval['ci_lo'], 4, False)},"
+                     f"{_dot(interval['ci_hi'], 4, False)}]$"])
+    if not rows:
+        return None
+    pairs = records[0]["n_pairs_per_target"]
+    return {"name": "thesis_transfer_intervals", "records": records,
+            "latex": _latex(
+                "@{}lrr@{}", ["Model", "Contrast", "95\\% CI"], rows,
+                "Same-relation minus different-relation transfer excess, "
+                f"using ${pairs}$ examples per target operation. The 95\\% "
+                "intervals keep the responses of all source directions to a "
+                "resampled example together.",
+                "symba:tab:transfer-intervals")}
 
 
 THESIS_TABLES = [
@@ -848,7 +1006,8 @@ THESIS_TABLES = [
     lambda results: selectivity_tests_table(results, "attn_out"),
     lambda results: selectivity_tests_table(results, "mlp_out"),
     steering_summary_table, steering_peaks_table, steering_intervals_table,
-    pruning_intervals_table]
+    pruning_intervals_table, rq1_intervals_table,
+    classification_contrasts_table, transfer_intervals_table]
 
 
 RESULT_TABLES = [rq1_table, rq2_table, selectivity_table, recall_table,
