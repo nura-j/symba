@@ -4,11 +4,14 @@ Each cell of the matrix steers the pairs of a target operation with the
 direction of a source operation. Diagonal cells measure steering within an
 operation and off-diagonal cells transfer between operations; they are kept
 apart. The relation test asks whether transfer is larger between operations
-that lead to the same relation.
+that lead to the same relation; its interval resamples the pairs of each
+target operation, and a second test compares the relation grouping with all
+other groupings of the operations.
 """
 
 import json
 from dataclasses import dataclass
+from itertools import combinations
 from typing import Any, Dict, List
 
 import numpy as np
@@ -107,6 +110,92 @@ def relation_contrast(cells: pd.DataFrame, permutations: int = 10000,
     }
 
 
+def contrast_interval(results: pd.DataFrame, samples: int = 10000,
+                      seed: int = 42) -> Dict[str, Any]:
+    """Bootstrap interval of the same- minus different-relation contrast.
+
+    The pairs of each target operation are resampled, and a resampled pair
+    keeps the responses to every source direction. The random baseline of a
+    target is the same for all sources and cancels from the contrast.
+    """
+    off = results[results["source_op"] != results["target_op"]]
+    groups = []
+    for target, rows in off.groupby("target_op"):
+        responses, same = [], []
+        for source, cell in rows.groupby("source_op"):
+            values: List[float] = []
+            for encoded in cell["delta_margins"]:
+                values.extend(float(value) for value in json.loads(encoded))
+            responses.append(values)
+            same.append(OPERATION_TO_LABEL.get(source)
+                        == OPERATION_TO_LABEL.get(target))
+        if len({len(values) for values in responses}) != 1:
+            raise ValueError(f"{target}: the sources were not applied to "
+                             "the same pairs")
+        groups.append((np.asarray(responses, dtype=float),
+                       np.asarray(same)))
+    if not any(same.any() for _, same in groups) or not any(
+            (~same).any() for _, same in groups):
+        return {"error": "insufficient off-diagonal cells"}
+
+    def contrast(means: List[np.ndarray]) -> np.ndarray:
+        same = np.concatenate([value[mask] for value, (_, mask)
+                               in zip(means, groups)])
+        other = np.concatenate([value[~mask] for value, (_, mask)
+                                in zip(means, groups)])
+        return same.mean(axis=0) - other.mean(axis=0)
+
+    rng = np.random.default_rng(seed)
+    resampled = []
+    for responses, _ in groups:
+        rows = rng.integers(0, responses.shape[1],
+                            (samples, responses.shape[1]))
+        resampled.append(np.nanmean(responses[:, rows], axis=2))
+    values = contrast(resampled)
+    return {"estimate": float(contrast(
+                [np.nanmean(responses, axis=1) for responses, _ in groups])),
+            "ci_lo": float(np.percentile(values, 2.5)),
+            "ci_hi": float(np.percentile(values, 97.5)),
+            "n_boot": int(samples),
+            "n_pairs_per_target": int(groups[0][0].shape[1])}
+
+
+def grouping_test(cells: pd.DataFrame) -> Dict[str, Any]:
+    """The relation grouping against every split of the operations into two
+    equal groups.
+
+    The statistic is the mean off-diagonal margin excess within groups minus
+    between groups, and the p value is the share of the splits whose
+    statistic is at least that of the relation grouping. Each split is
+    counted with both group orders, so the smallest p value is two over the
+    number of splits.
+    """
+    off = cells[~cells["is_diagonal"]]
+    operations = sorted(set(off["source_op"]) | set(off["target_op"]))
+    relations = [OPERATION_TO_LABEL.get(name) for name in operations]
+    if len(operations) % 2 or relations.count(relations[0]) * 2 != len(
+            operations):
+        return {"error": "the relations do not split the operations in two "
+                         "equal groups"}
+    values = {(row.source_op, row.target_op): row.margin_excess_over_random
+              for row in off.itertuples()}
+
+    def statistic(group: Dict[str, int]) -> float:
+        within = [value for (source, target), value in values.items()
+                  if group[source] == group[target]]
+        between = [value for (source, target), value in values.items()
+                   if group[source] != group[target]]
+        return float(np.mean(within) - np.mean(between))
+
+    observed = statistic({name: OPERATION_TO_LABEL.get(name)
+                          for name in operations})
+    splits = [statistic({name: name in chosen for name in operations})
+              for chosen in combinations(operations, len(operations) // 2)]
+    return {"observed": observed, "n_assignments": len(splits),
+            "p_value": float(np.mean([value >= observed - 1e-12
+                                      for value in splits]))}
+
+
 def transfer_report(results: pd.DataFrame, samples: int = 10000,
                     permutations: int = 10000, seed: int = 42,
                     threshold: float = 0.07) -> Dict[str, Any]:
@@ -132,6 +221,9 @@ def transfer_report(results: pd.DataFrame, samples: int = 10000,
             ["source_op", "target_op", "margin_excess_over_random",
              "margin_ci_lo", "margin_ci_hi", "same_label"]].to_dict("records"),
         "same_vs_cross_label": relation_contrast(cells, permutations, seed),
+        "same_vs_cross_label_bootstrap": contrast_interval(results, samples,
+                                                           seed),
+        "grouping_test": grouping_test(cells),
     }
 
 
@@ -155,8 +247,9 @@ class TransferHolmConfig(BaseConfig):
 
 
 def transfer_holm(config: TransferHolmConfig, run) -> Dict[str, Any]:
-    """Holm correction of the relation tests of several models."""
-    p_values, inputs = {}, {}
+    """Holm correction of the relation tests of several models, and of the
+    grouping tests when the transfer statistics hold them."""
+    p_values, inputs, grouping = {}, {}, {}
     for model in config.models:
         path = require_file(
             TransferHolmConfig(results_dir=config.results_dir,
@@ -164,15 +257,19 @@ def transfer_holm(config: TransferHolmConfig, run) -> Dict[str, Any]:
             .stage_dir("transfer_stats") / "transfer_stats.json",
             f"python -m symba.scripts.transfer_stats --model {model}")
         with open(path, encoding="utf-8") as file:
-            contrast = json.load(file)["same_vs_cross_label"]
+            report = json.load(file)
+        contrast = report["same_vs_cross_label"]
         if "error" in contrast:
             raise ValueError(f"{model}: {contrast['error']}")
         p_values[model] = contrast["p_value_one_sided"]
         inputs[model] = {"observed_difference":
                          contrast["observed_difference"],
                          "n_perm": contrast["n_perm"]}
+        grouping[model] = report.get("grouping_test", {}).get("p_value")
     report = {"family": "cross_operation_transfer_same_vs_different_relation",
               "test": "one-sided permutation contrast per model",
               "holm": holm_bonferroni(p_values), "inputs": inputs}
+    if all(value is not None for value in grouping.values()):
+        report["grouping_holm"] = holm_bonferroni(grouping)
     run.save_json("transfer_holm.json", report)
     return report

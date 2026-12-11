@@ -12,7 +12,7 @@ The command writes each table to `results/<preset>/paper_tables/` twice: `<name>
 
 | Table | Content | Results read |
 | --- | --- | --- |
-| `rq1` | balanced accuracy of subspace, raw and random features at the best classification layer; mean selectivity and the most selective operation at the best selectivity layer; captured energy at rank 4 | `classification`, `selectivity`, `explained_variance` |
+| `rq1` | balanced accuracy of subspace, raw and random features at the best classification layer; mean selectivity and the most selective operation at the best selectivity layer; captured energy at rank 4; the CSV adds the share of the gap between the random subspaces and the full differences that the fitted subspaces close (`gap_closed`) | `classification`, `selectivity`, `explained_variance` |
 | `rq2` | best forward margin change per direction type at one relative strength, with the random-direction bands in the caption | `relative_steering` |
 | `selectivity_full` | selectivity per operation at the best selectivity layer of the residual stream; a dagger marks a test that is not significant after Holm | `selectivity` |
 | `recall_full` | recall per operation, subspace / raw features | `classification` |

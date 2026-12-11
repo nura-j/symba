@@ -181,6 +181,32 @@ def surface_features(clean: str, corrupted: str, original_span: str,
             len(original_span), len(modified_span)]
 
 
+def surface_fold_predictions(data: Dict[str, Any], folds: Dict[str, Folds]
+                             ) -> Dict[tuple, int]:
+    """Predicted operation of every test pair from the text alone, with the
+    pair folds of the other analyses; keys are (operation, row)."""
+    operations = sorted(data)
+    features = {name: np.asarray([surface_features(
+        str(pair["clean"]), str(pair["corrupted"]),
+        str(pair["original_span"]), str(pair["modified_span"]))
+        for _, pair in data[name].iterrows()]) for name in operations}
+    predicted: Dict[tuple, int] = {}
+    for fold in range(len(next(iter(folds.values())))):
+        train = np.vstack([features[name][folds[name][fold][0]]
+                           for name in operations])
+        labels = np.concatenate([[label] * len(folds[name][fold][0])
+                                 for label, name in enumerate(operations)])
+        model = LogisticRegression(max_iter=2000, class_weight="balanced")
+        model.fit(train, labels)
+        for name in operations:
+            rows = folds[name][fold][1]
+            if len(rows):
+                for row, guess in zip(rows, model.predict(
+                        features[name][rows])):
+                    predicted[(name, int(row))] = int(guess)
+    return predicted
+
+
 def surface_controls(config: RepresentationConfig, run) -> Dict[str, Any]:
     """Cross-validated classification of the operations from the text alone.
 

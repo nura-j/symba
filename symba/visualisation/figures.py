@@ -208,11 +208,18 @@ def lens_trajectories(results: Results):
     found = _available(results, "dla", "dla_results.json")
     if not found:
         return None
-    fig, axes = _grid(len(found), 2.3)
+    columns = 2 if len(found) > 1 else 1
+    rows = (len(found) + 1) // 2
+    fig, axes = plt.subplots(rows, columns, figsize=(6.3, 2.4 * rows + 1.2),
+                             sharex=True, squeeze=False)
+    for ax in axes.flat[len(found):]:
+        ax.set_visible(False)
+    pairs = set()
     for ax, (model, attribution) in zip(axes.flat, found.items()):
         for operation in OPERATIONS:
             curves = np.asarray(
                 attribution[operation]["logit_lens_per_example"], float)
+            pairs.add(len(curves))
             mean = np.asarray(attribution[operation]["logit_lens_mean"])
             depth = np.linspace(0, 1, len(mean))
             low, high = bootstrap_band(curves, results.config.lens_bootstrap,
@@ -223,14 +230,21 @@ def lens_trajectories(results: Results):
                     ls=STYLES[operation], lw=1.15,
                     label=OPERATION_NAMES[operation])
         ax.axhline(0.0, color="#626262", lw=0.65, zorder=0)
+        ax.grid(axis="y", color="#DEDEDE", lw=0.45, zorder=0)
         ax.set_xlim(0, 1)
+        ax.set_xticks([0, 0.25, 0.5, 0.75, 1], ["0", ".25", ".50", ".75",
+                                                 "1"])
         ax.set_title(MODEL_NAMES[model])
-    for ax in axes[-1]:
-        ax.set_xlabel(r"relative depth, $l/(L-1)$")
-    for ax in axes[:, 0]:
-        ax.set_ylabel("target minus entailment margin")
-    fig.tight_layout(rect=(0, 0.1, 1, 1))
+    fig.supylabel("Target-relation minus entailment logit margin",
+                  fontsize=8.5)
+    fig.supxlabel(r"Relative depth, $l/(L-1)$", fontsize=8.5, y=0.145)
+    count = ", ".join(str(number) for number in sorted(pairs))
+    fig.text(0.5, 0.008, f"Shading: pointwise 95% intervals; {count} "
+                        "examples per operation", ha="center", fontsize=7.5,
+             color="#555555")
+    fig.tight_layout(rect=(0, 0.17, 1, 1))
     _legend(fig, axes, columns=3)
+    fig.legends[0].set_bbox_to_anchor((0.5, 0.03))
     return fig
 
 

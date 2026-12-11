@@ -260,12 +260,160 @@ def best_layer(config: RepresentationConfig, component: str) -> int:
                    layers[layer]["subspace"]["mean_balanced_accuracy"]))
 
 
+def stratified_intervals(correct: Dict[str, np.ndarray], labels: np.ndarray,
+                         folds: np.ndarray, samples: int,
+                         rng: np.random.Generator) -> Dict[str, Any]:
+    """Balanced accuracy averaged over folds, with 95% intervals that
+    resample the pairs within each operation and fold.
+
+    ``correct`` holds, per classifier, whether each pair was classified
+    correctly: an array of pairs, or of draws by pairs for classifiers
+    averaged over several draws. The same resamples serve every classifier,
+    and the contrasts of the first classifier with the others are paired.
+    """
+    names = list(correct)
+    stacked = np.concatenate([np.atleast_2d(correct[name]) for name in names])
+    owner = np.concatenate([[index] * np.atleast_2d(correct[name]).shape[0]
+                            for index, name in enumerate(names)])
+    fold_ids = np.unique(folds)
+    point = np.zeros(len(stacked))
+    resampled = np.zeros((len(stacked), samples))
+    for fold in fold_ids:
+        classes = np.unique(labels[folds == fold])
+        for label in classes:
+            rows = np.flatnonzero((folds == fold) & (labels == label))
+            draws = rows[rng.integers(0, len(rows), (samples, len(rows)))]
+            weight = 1.0 / (len(classes) * len(fold_ids))
+            point += weight * stacked[:, rows].mean(axis=1)
+            resampled += weight * stacked[:, draws].mean(axis=2)
+
+    def per_name(values: np.ndarray) -> Dict[str, np.ndarray]:
+        return {name: values[owner == index].mean(axis=0)
+                for index, name in enumerate(names)}
+
+    points, values = per_name(point), per_name(resampled)
+
+    def interval(estimate, draws) -> Dict[str, float]:
+        return {"point": float(estimate),
+                "ci_lo": float(np.percentile(draws, 2.5)),
+                "ci_hi": float(np.percentile(draws, 97.5))}
+
+    first = names[0]
+    return {"n_boot": int(samples),
+            **{name: interval(points[name], values[name]) for name in names},
+            "contrasts": {f"{first}_minus_{name}": interval(
+                points[first] - points[name], values[first] - values[name])
+                for name in names[1:]}}
+
+
+def _stratified(config: RepresentationConfig, data, deltas, folds,
+                records: Dict[str, List[Dict]]) -> Dict[str, Any]:
+    """Stratified intervals of the subspace, raw, random and surface
+    classifiers on the same pairs."""
+    from symba.representation.controls import surface_fold_predictions
+    cases = [(record["operation"], record["index"])
+             for record in records["subspace"]]
+    position = {case: row for row, case in enumerate(cases)}
+
+    def correct_of(found: List[Dict]) -> np.ndarray:
+        values = np.zeros(len(cases), dtype=bool)
+        for record in found:
+            values[position[(record["operation"], record["index"])]] = \
+                record["correct"]
+        return values
+
+    random = []
+    for draw in range(config.random_controls):
+        # The draws of random_subspace_controls.
+        draw_seed = config.seed + 1000 * draw
+        random.append(correct_of(classify_operations(
+            deltas, folds, config.rank, seed=draw_seed,
+            features="random_subspace",
+            rng=np.random.default_rng(draw_seed))["per_example"]))
+    operations = sorted(deltas)
+    surface = surface_fold_predictions(data, folds)
+    labels = np.asarray([operations.index(name) for name, _ in cases])
+    correct = {"subspace": correct_of(records["subspace"]),
+               "raw": correct_of(records["raw"]),
+               "random": np.asarray(random),
+               "surface": np.asarray([surface[case] == label for case, label
+                                      in zip(cases, labels)])}
+    return stratified_intervals(
+        correct, labels,
+        np.asarray([record["fold"] for record in records["subspace"]]),
+        config.bootstrap_samples, np.random.default_rng(config.seed))
+
+
+def projected_accuracy(deltas: Dict[str, np.ndarray],
+                       folds: Dict[str, Folds], basis: np.ndarray,
+                       seed: int) -> float:
+    """Mean fold balanced accuracy from the coordinates of the deltas in one
+    basis shared by all operations."""
+    operations = sorted(deltas)
+    scores = []
+    for fold in range(len(next(iter(folds.values())))):
+        train, train_labels, test, test_labels, _ = _fold_rows(
+            deltas, folds, operations, fold)
+        model = classifier(seed)
+        model.fit(train @ basis.T, train_labels)
+        scores.append(float(balanced_accuracy_score(
+            test_labels, model.predict(test @ basis.T))))
+    return float(np.mean(scores))
+
+
+def _spread(values: List[float]) -> Dict[str, Any]:
+    values = np.asarray(values)
+    return {"mean": float(values.mean()), "std": float(values.std(ddof=1)),
+            "min": float(values.min()), "max": float(values.max()),
+            "n_draws": int(len(values))}
+
+
+def random_baselines(config: RepresentationConfig,
+                     deltas: Dict[str, np.ndarray], folds: Dict[str, Folds],
+                     fitted: float) -> Dict[str, Any]:
+    """Random subspaces at every rank of the sweep, single random
+    projections of several dimensions, and the fitted subspaces against
+    more random subspaces at the analysis rank."""
+    by_rank = {}
+    for rank in sorted(set(config.ranks)):
+        controls = random_subspace_controls(deltas, folds, rank,
+                                            config.random_controls,
+                                            seed=config.seed)
+        by_rank[str(rank)] = _spread(controls["balanced_accuracies"])
+    width = next(iter(deltas.values())).shape[1]
+    projections = {}
+    for dimension in config.projection_dims:
+        scores = []
+        for draw in range(config.random_controls):
+            rng = np.random.default_rng(config.seed + 1000 * draw)
+            scores.append(projected_accuracy(
+                deltas, folds,
+                random_orthonormal_basis(width, min(dimension, width), rng),
+                config.seed))
+        projections[str(dimension)] = _spread(scores)
+    draws = random_subspace_controls(deltas, folds, config.rank,
+                                     config.extra_random_draws,
+                                     seed=config.seed)
+    extra = _spread(draws["balanced_accuracies"])
+    extra["fitted"] = fitted
+    extra["fitted_minus_max_in_std"] = (fitted - extra["max"]) / extra["std"] \
+        if extra["std"] > 0 else None
+    return {"random_subspaces_by_rank": by_rank,
+            "random_projections_by_dimension": projections,
+            "fitted_against_random_subspaces": extra}
+
+
 def classification_stats(config: RepresentationConfig, run) -> Dict[str, Any]:
     """Bootstrap intervals and a label permutation test at one layer.
 
     The permutation test fits the subspaces with randomized SVD, which takes
     a fraction of the time of the exact fit; the exact value is reported
-    beside it.
+    beside it. The stratified intervals compare the subspace features with
+    the deltas, the random subspaces of the classification and the text
+    alone, on the same pairs. The random baselines repeat the random
+    subspaces at every rank of the sweep, add single random projections of
+    several dimensions, and place the fitted subspaces against more random
+    subspaces at the analysis rank.
     """
     component = config.stats_component
     layer = (config.stats_layer if config.stats_layer >= 0
@@ -279,9 +427,11 @@ def classification_stats(config: RepresentationConfig, run) -> Dict[str, Any]:
     results: Dict[str, Any] = {"component": component, "layer": layer,
                                "rank": int(config.rank),
                                "operations": operations}
+    records = {}
     for features in ("subspace", "raw"):
         result = classify_operations(deltas, folds, config.rank,
                                      seed=config.seed, features=features)
+        records[features] = result["per_example"]
         results[f"{features}_bootstrap"] = bootstrap_interval(
             result["per_example"], len(operations), config.bootstrap_samples,
             rng)
@@ -305,5 +455,8 @@ def classification_stats(config: RepresentationConfig, run) -> Dict[str, Any]:
         "p_value_one_sided": float((1 + (null >= observed).sum())
                                    / (1 + config.permutations)),
     }
+    results["stratified"] = _stratified(config, data, deltas, folds, records)
+    results["random_baselines"] = random_baselines(
+        config, deltas, folds, results["subspace_mean_balanced_accuracy"])
     run.save_json("classification_stats.json", results)
     return results

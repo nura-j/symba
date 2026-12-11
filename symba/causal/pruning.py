@@ -495,16 +495,85 @@ def _interval(samples: np.ndarray, point: float) -> Dict[str, float]:
 
 def bootstrap_retentions(full: np.ndarray, masked: np.ndarray,
                          removed: np.ndarray, samples: int,
-                         rng: np.random.Generator):
-    """Paired bootstrap of faithfulness and completeness over pairs."""
+                         rng: np.random.Generator, effects=None):
+    """Paired bootstrap of faithfulness and completeness over pairs.
+
+    When ``effects`` is a dictionary, the intervals of the mean margin
+    changes of the full model, the head set and its removal, from the same
+    resamples, are added to it.
+    """
     faithfulness, completeness_ = np.empty(samples), np.empty(samples)
+    means = np.empty((3, samples))
     for sample in range(samples):
         rows = rng.integers(0, len(full), len(full))
         full_mean = full[rows].mean()
+        means[:, sample] = full_mean, masked[rows].mean(), removed[rows].mean()
         faithfulness[sample] = masked[rows].mean() / full_mean
         completeness_[sample] = 1.0 - removed[rows].mean() / full_mean
+    if effects is not None:
+        for row, (key, values) in enumerate((("full", full),
+                                             ("masked", masked),
+                                             ("complement", removed))):
+            effects[key] = _interval(means[row], values.mean())
+        effects["zero_denominator"] = bool(np.any(np.abs(means[0]) < 1e-12))
     return (_interval(faithfulness, masked.mean() / full.mean()),
             _interval(completeness_, 1.0 - removed.mean() / full.mean()))
+
+
+def expected_jaccard(first: int, second: int, total: int) -> float:
+    """Exact expected Jaccard similarity of two independent, uniformly drawn
+    sets of the given sizes."""
+    from math import comb
+    expected = 0.0
+    for shared in range(max(0, first + second - total),
+                        min(first, second) + 1):
+        union = first + second - shared
+        if union:
+            expected += (comb(second, shared)
+                         * comb(total - second, first - shared)
+                         / comb(total, first) * shared / union)
+    return expected
+
+
+def _overlap_summary(stored: Dict, sizes: Dict[str, int],
+                     heads: Dict[str, int]) -> Dict[str, Any]:
+    """Jaccard overlap of every two head sets against its exact expected
+    value for random sets of the same sizes."""
+    pairs = {}
+    names = sorted(sizes)
+    for index, first in enumerate(names):
+        for second in names[index + 1:]:
+            a = set(map(tuple, stored[first]["heads"]))
+            b = set(map(tuple, stored[second]["heads"]))
+            observed = len(a & b) / len(a | b) if a | b else 0.0
+            expected = expected_jaccard(len(a), len(b), heads[first])
+            pairs[f"{first}__{second}"] = {
+                "observed": observed, "expected_exact": expected,
+                "excess": observed - expected}
+    excess = [pair["excess"] for pair in pairs.values()]
+    return {"pairs": pairs,
+            "mean_excess": float(np.mean(excess)) if excess else None,
+            "all_above_expected": bool(all(value > 0 for value in excess))}
+
+
+def _cross_retention(stored: Dict, tested: Dict) -> Dict[str, Any]:
+    """Mean retention of the other operations' effects by each head set,
+    over target operations with a stable full-model effect, and the same for
+    the random head sets of subnetwork_pruning."""
+    kept, random = [], []
+    for name in tested:
+        for target, result in stored.get(name, {}).get("specificity",
+                                                       {}).items():
+            if target in tested and tested[target]["effects"]["stable"]:
+                kept.append(result["retention"])
+                random.extend(result["random_retentions"])
+    return {"mean_retention": float(np.mean(kept)) if kept else None,
+            "mean_random_retention": float(np.mean(random))
+            if random else None,
+            "n_pairs": len(kept),
+            "unstable_targets": sorted(name for name in tested
+                                       if not tested[name]["effects"]
+                                       ["stable"])}
 
 
 def pruning_stats(config: PruningConfig, run, model=None) -> Dict[str, Any]:
@@ -512,7 +581,10 @@ def pruning_stats(config: PruningConfig, run, model=None) -> Dict[str, Any]:
 
     The saved gates are applied again to the held-out pairs, and the margin
     changes of the full model, the head set and its removal are kept per
-    pair.
+    pair, with intervals of their means. A ratio is marked unstable when the
+    interval of the full-model effect includes zero or a resampled
+    full-model effect is zero. The exact expected overlap of random head
+    sets and the mean retention of the other operations' effects are added.
     """
     import torch
 
@@ -523,6 +595,8 @@ def pruning_stats(config: PruningConfig, run, model=None) -> Dict[str, Any]:
         f"python -m symba.scripts.subnetwork_pruning --model {config.model}")
     with open(path, encoding="utf-8") as file:
         stored = json.load(file)["operations"]
+    sizes: Dict[str, int] = {}
+    heads: Dict[str, int] = {}
     model = model or load_model(config)
     split = _split(config)
     rng = np.random.default_rng(config.seed)
@@ -541,8 +615,14 @@ def pruning_stats(config: PruningConfig, run, model=None) -> Dict[str, Any]:
                                  gates=removal_gates(gates))
         vectors.update({f"{name}__full": full, f"{name}__masked": masked,
                         f"{name}__complement": removed})
+        effects: Dict[str, Any] = {}
         faithfulness, completeness_ = bootstrap_retentions(
-            full, masked, removed, config.bootstrap_samples, rng)
+            full, masked, removed, config.bootstrap_samples, rng, effects)
+        # Ratios are unstable when the full-model effect may be zero.
+        effects["stable"] = bool(not effects.pop("zero_denominator") and (
+            effects["full"]["ci_lo"] > 0 or effects["full"]["ci_hi"] < 0))
+        sizes[name] = len(stored[name]["heads"])
+        heads[name] = gates.numel()
         results["operations"][name] = {
             "n_examples": int(len(full)),
             "full_mean": float(full.mean()),
@@ -554,12 +634,16 @@ def pruning_stats(config: PruningConfig, run, model=None) -> Dict[str, Any]:
                 stored[name]["faithfulness"]["retention"],
             "stored_completeness":
                 stored[name]["completeness"]["completeness"],
+            "effects": effects,
         }
         drift = abs(faithfulness["point"]
                     - stored[name]["faithfulness"]["retention"])
         if drift > 0.02:
             log.warning("%s: faithfulness differs by %.3f from "
                         "subnetwork_pruning", name, drift)
+    results["overlap"] = _overlap_summary(stored, sizes, heads)
+    results["cross_operation_retention"] = _cross_retention(
+        stored, results["operations"])
     np.savez_compressed(run.path("per_example_margin_changes.npz"),
                         **vectors)
     run.save_json("pruning_stats.json", results)

@@ -173,7 +173,13 @@ def rq1_table(results: Results) -> Optional[Table]:
             "random": cell["random_subspace_control"]["mean_balanced"],
             "mean_rho": best["mean_rho"], "rho_layer": best["layer"],
             "layers": layers, "top_operation": top,
-            "top_rho": per_operation[top]["rho"], "captured_energy": captured}
+            "top_rho": per_operation[top]["rho"], "captured_energy": captured,
+            # Share of the gap between random and full features that the
+            # fitted subspaces close.
+            "gap_closed": (cell["subspace"]["mean_balanced_accuracy"]
+                           - cell["random_subspace_control"]["mean_balanced"])
+            / (cell["raw_delta_baseline"]["mean_balanced_accuracy"]
+               - cell["random_subspace_control"]["mean_balanced"])}
         records.append(record)
         name = OPERATION_NAMES[top]
         name = "Quantif.\\" if top == "quantification" else \

@@ -46,9 +46,9 @@ python -m symba.scripts.transfer_holm
 
 `cross_operation` steers the held-out pairs of each operation forward with the SVD direction of every operation, at the middle layer in the cache and the largest relative strength, scaled by the activation size of the steered operation. It writes `cross_operation_results.csv`, one row per source and target operation with the margin change of every pair, and `cross_operation_meta.json`.
 
-`transfer_stats` summarises this matrix in `transfer_stats.json`. Each cell gets bootstrap intervals of the mean margin change and flip rate, and the excess over the random directions. Diagonal cells (steering within an operation) and off-diagonal cells (transfer) are summarised apart. A one-sided permutation test asks whether transfer is larger between operations that lead to the same relation than between operations that lead to different ones.
+`transfer_stats` summarises this matrix in `transfer_stats.json`. Each cell gets bootstrap intervals of the mean margin change and flip rate, and the excess over the random directions. Diagonal cells (steering within an operation) and off-diagonal cells (transfer) are summarised apart. A one-sided permutation test asks whether transfer is larger between operations that lead to the same relation than between operations that lead to different ones. The same contrast gets a 95% bootstrap interval (key `same_vs_cross_label_bootstrap`) that resamples the pairs of each target operation and keeps the responses of all source directions to a pair together; the random directions of a target are the same for all sources and cancel. A second test (key `grouping_test`) compares the relation grouping with every split of the six operations into two groups of three: its p value is the share of the 20 ordered splits whose contrast is at least as large, and its smallest possible value is 0.1.
 
-`transfer_holm` corrects the p-values of this test over the four models (`--models`) with Holm's method, and writes `results/partial/transfer_holm/transfer_holm.json`. It needs the results of `transfer_stats` for every model.
+`transfer_holm` corrects the p-values of the permutation test, and of the grouping test (key `grouping_holm`), over the four models (`--models`) with Holm's method, and writes `results/partial/transfer_holm/transfer_holm.json`. It needs the results of `transfer_stats` for every model.
 
 ## Logit lens and attribution
 
@@ -82,7 +82,7 @@ The head set is evaluated on the first 128 held-out pairs of fold 0 (`--max-eval
 
 The command writes `subnetwork_pruning.json`, with the heads, the three measures per operation and the overlap of the head sets of each two operations against the overlap of random sets of the same sizes, and the trained gates as `gates_<operation>.pt`.
 
-`pruning_stats` loads the gates again and gives 95% bootstrap intervals of faithfulness and completeness over the held-out pairs, in `pruning_stats.json`, with the margin changes of every pair in `per_example_margin_changes.npz`.
+`pruning_stats` loads the gates again and gives 95% bootstrap intervals of faithfulness and completeness over the held-out pairs, in `pruning_stats.json`, with the margin changes of every pair in `per_example_margin_changes.npz`. From the same resamples it gives intervals of the mean margin change of the full model, the head set and its removal (key `effects`); an operation is marked unstable when the interval of the full model's change includes zero or a resampled mean is zero, since its ratios then divide by a value that may be zero. The file also holds the overlap of each two head sets against its exact expected value for random sets of the same sizes (`overlap`), and the mean share of the other operations' effects that a head set keeps, over target operations that are not unstable (`cross_operation_retention`).
 
 ## Use in Python
 

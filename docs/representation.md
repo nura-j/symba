@@ -34,9 +34,11 @@ python -m symba.scripts.classification_stats --model qwen_1_7b
 At the layer of the residual stream with the best balanced accuracy, the command computes:
 
 - 95% bootstrap intervals of the balanced accuracy over the test predictions of all folds, for the subspace features and for the differences;
-- a permutation test: the operation labels are shuffled inside the training folds, the subspaces and the classifier are fitted again, and the balanced accuracy is compared with the observed one.
+- a permutation test: the operation labels are shuffled inside the training folds, the subspaces and the classifier are fitted again, and the balanced accuracy is compared with the observed one;
+- stratified intervals (key `stratified`): the balanced accuracy averaged over the folds, as in `classification`, for the subspace features, the differences, the random subspaces of `classification` (the mean over its `--random-controls` draws) and the surface features of [Surface control](#surface-control), classified with the pair folds. The 95% intervals resample the pairs within each operation and fold, and the same resamples give paired intervals of the subspace score minus each of the other three;
+- random baselines (key `random_baselines`): the random subspaces of `classification` at every rank of `--ranks`, with the mean, spread and range of their balanced accuracies; single random projections of the dimensions in `--projection-dims`, shared by all operations; and the fitted subspaces against `--extra-random-draws` random subspaces at `--rank`, as the distance from the best draw in standard deviations of the draws.
 
-The permutation test fits the subspaces with randomized SVD, because it fits them 30,000 times with the defaults; the observed value with the exact fit is reported beside it. The command needs the results of `classification` unless the layer is given with `--stats-layer`. The results are in `classification_stats/classification_stats.json`.
+The permutation test fits the subspaces with randomized SVD, because it fits them 30,000 times with the defaults; the observed value with the exact fit is reported beside it. The command needs the results of `classification` unless the layer is given with `--stats-layer`; `--stats-component` chooses the component. The results are in `classification_stats/classification_stats.json`.
 
 ## Selectivity
 
@@ -132,6 +134,8 @@ The commands of this guide have the [options of every script that runs a model](
 | `--random-controls` | 10 | random subspaces the classification is compared with |
 | `--stats-component` | resid_post | activation of the classification tests |
 | `--stats-layer` | best | layer of the classification tests |
+| `--projection-dims` | 3 6 12 24 48 96 | dimensions of the single random projections of the classification tests |
+| `--extra-random-draws` | 25 | random subspaces at the analysis rank that the classification tests compare the fitted subspaces with |
 | `--bootstrap-samples` | 10000 | samples of the bootstrap |
 | `--permutations` | 1000 | label permutations of the classification test |
 

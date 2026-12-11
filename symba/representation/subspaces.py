@@ -36,6 +36,12 @@ class RepresentationConfig(BaseConfig):
     stats_layer: int = option(
         -1, "layer of the classification tests (default: the layer with the "
             "best balanced accuracy)")
+    projection_dims: List[int] = option(
+        [3, 6, 12, 24, 48, 96], "dimensions of the single random projections "
+                                "of the classification tests")
+    extra_random_draws: int = option(
+        25, "random subspaces at the analysis rank that the classification "
+            "tests compare the fitted subspaces with")
     bootstrap_samples: int = option(10000, "samples of the bootstrap")
     permutations: int = option(
         1000, "label permutations of the classification test")
@@ -51,6 +57,10 @@ class RepresentationConfig(BaseConfig):
             raise ValueError("ranks must be at least 1")
         if self.random_controls < 2:
             raise ValueError("random_controls must be at least 2")
+        if self.extra_random_draws < 2 or min(self.projection_dims,
+                                              default=1) < 1:
+            raise ValueError("extra_random_draws must be at least 2 and "
+                             "projection_dims at least 1")
 
     def analysed_layers(self, component: str) -> List[int]:
         """Layers in the cache, or the configured ones."""
