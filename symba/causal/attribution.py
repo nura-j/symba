@@ -37,9 +37,11 @@ def _tokens(model, text: str):
     return model.to_tokens(text, prepend_bos=True).to(device)
 
 
-def logit_lens_curve(model, text: str, target_id: int, foil_ids: List[int],
+def logit_lens_curve(model, text: str, target_id: int,
+                     other_ids: List[int],
                      apply_ln: bool = True) -> np.ndarray:
-    """Logit of the target minus the mean logit of the foils, per layer.
+    """Per layer, the logit of the target minus the mean logit of the other
+    answers.
 
     The residual stream after each layer is decoded at the last token, with
     the final normalisation unless ``apply_ln`` is false.
@@ -60,7 +62,7 @@ def logit_lens_curve(model, text: str, target_id: int, foil_ids: List[int],
             if bias is not None:
                 logits = logits + bias
             margins[layer] = float(logits[target_id]) - float(np.mean(
-                [float(logits[foil]) for foil in foil_ids]))
+                [float(logits[other]) for other in other_ids]))
     return margins
 
 
@@ -76,7 +78,7 @@ def _frozen_norm(component, final, normalization: str):
 
 
 def direct_logit_attribution(model, text: str, target_id: int,
-                             foil_ids: List[int],
+                             other_ids: List[int],
                              frozen_norm: bool = True) -> Dict[str, Any]:
     """Direct contribution of each attention and MLP output to the margin.
 
@@ -102,7 +104,7 @@ def direct_logit_attribution(model, text: str, target_id: int,
                     state = _frozen_norm(state, final, normalization)
                 logits = state @ model.W_U
                 contributions[key].append(float(logits[target_id]) - float(
-                    np.mean([float(logits[foil]) for foil in foil_ids])))
+                    np.mean([float(logits[other]) for other in other_ids])))
     return {**contributions, "n_layers": layers,
             "frozen_norm": bool(frozen_norm),
             "normalization_type": normalization}

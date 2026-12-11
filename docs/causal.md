@@ -1,6 +1,6 @@
 # Interventions
 
-This guide describes the analyses that change the activations of the model and measure what happens to its answer, and the attribution of the answer to the layers. They run the model, preferably on a GPU, and read the activation differences saved by `extract_activations` ([models.md](models.md#activations)) and the folds ([data.md](data.md#folds)).
+This guide describes the analyses that change the activations of the model and measure what happens to its answer, the attribution of the answer to the layers, and the search for the attention heads behind an effect. They run the model, preferably on a GPU, and read the activation differences saved by `extract_activations` ([models.md](models.md#activations)) and the folds ([data.md](data.md#folds)).
 
 ## Steering
 
@@ -63,6 +63,27 @@ The command reads the corrupted prompt of the first 20 pairs of each operation (
 
 `dla/dla_results.json` holds, per operation, the mean curve and the mean contributions, the values of every pair, and the ids of the pairs. Unlike the scoring, the prompts are tokenised with a start token for every model, which changes the input of the two Qwen models.
 
+## Head pruning
+
+```bash
+python -m symba.scripts.subnetwork_pruning --model qwen_1_7b
+python -m symba.scripts.pruning_stats --model qwen_1_7b
+```
+
+For each operation, `subnetwork_pruning` looks for a small set of attention heads that keeps the effect of the operation: the change of the margin from the clean to the corrupted prompt. Every head gets a gate between 0 and 1 that scales its output. The gates are trained on the first 256 training pairs of fold 0 (`--max-train-pairs`) for 1,500 steps of 8 pairs to make the gated model keep the full model's margin changes, while a penalty drives the share of open gates down to 10% over the first 200 steps. The weights of the model do not change. After training, the gates with the lowest scores are closed, as many as the training expects to be closed, and the open heads form the head set.
+
+The head set is evaluated on the first 128 held-out pairs of fold 0 (`--max-eval-pairs`; all with `--preset full`):
+
+| Measure | Meaning |
+| --- | --- |
+| faithfulness | mean margin change with only the head set open, divided by the full model's |
+| completeness | one minus the same ratio with the head set removed |
+| specificity | the faithfulness of the head set on each other operation, against ten random head sets of the same size |
+
+The command writes `subnetwork_pruning.json`, with the heads, the three measures per operation and the overlap of the head sets of each two operations against the overlap of random sets of the same sizes, and the trained gates as `gates_<operation>.pt`.
+
+`pruning_stats` loads the gates again and gives 95% bootstrap intervals of faithfulness and completeness over the held-out pairs, in `pruning_stats.json`, with the margin changes of every pair in `per_example_margin_changes.npz`.
+
 ## Use in Python
 
 ```python
@@ -104,5 +125,22 @@ The steering commands have the [options of every script that runs a model](model
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--max-pairs` | 20 (`full`: 0) | first pairs of each operation that are read; 0 for all |
+
+`subnetwork_pruning` and `pruning_stats` have the options of every script that runs a model and these:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--steps` | 1500 | training steps per operation |
+| `--batch-pairs` | 8 | training pairs per step |
+| `--micro-batch-pairs` | 4 | pairs per backward pass within a step; changes only the memory used |
+| `--lr` | 0.05 | learning rate of the gates |
+| `--reg-lr` | 0.05 | learning rate of the penalty's multipliers |
+| `--target-sparsity` | 0.9 | share of heads to close |
+| `--warmup-steps` | 200 | steps over which the target is reached |
+| `--init-log-alpha` | 2.0 | starting value of the gate parameters |
+| `--random-masks` | 10 | random head sets for the specificity |
+| `--max-train-pairs` | 256 (`full`: 0) | training pairs per operation; 0 for all |
+| `--max-eval-pairs` | 128 (`full`: 0) | held-out pairs per operation; 0 for all |
+| `--bootstrap-samples` | 10000 | samples of the bootstrap of `pruning_stats` |
 
 `steering_stats` always uses the four directions.

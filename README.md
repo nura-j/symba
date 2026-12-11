@@ -19,7 +19,7 @@ The data are 9,814 English examples for natural language inference (NLI). Each e
 | Specification | neutral | The agency issued a permit to the restaurant owner. | The agency issued a **permit** → **building permit**. |
 | Co-hyponymy | neutral | Mina bought a carton of milk at the grocery store on her way home. | Mina bought a carton of **milk** → **juice**. |
 
-The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, the code that generates, filters, judges, checks and loads the data, and the code that loads the four models, measures their accuracy and extracts their activations, the code that analyses the activations, the code that steers the models, and the attribution of their answers to the layers.
+The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, the code that generates, filters, judges, checks and loads the data, and the code that loads the four models, measures their accuracy and extracts their activations, the code that analyses the activations, the code that steers the models, attributes their answers to the layers and finds the attention heads behind the effects, and the code that writes the paper's tables and figures.
 
 ## Setup
 
@@ -130,6 +130,21 @@ Decode the answer at every layer and attribute it to the attention and MLP of ea
 python -m symba.scripts.dla --model qwen_1_7b
 ```
 
+Find the attention heads that keep the effect of each operation, and test them:
+
+```bash
+python -m symba.scripts.subnetwork_pruning --model qwen_1_7b
+python -m symba.scripts.pruning_stats --model qwen_1_7b
+```
+
+Write the paper's tables and figures from the results of all models, and report the pairs each analysis was evaluated on:
+
+```bash
+python -m symba.scripts.paper_tables
+python -m symba.scripts.paper_figures
+python -m symba.scripts.coverage_report --model qwen_1_7b
+```
+
 Every script shows its options with `--help`.
 
 ## Outputs
@@ -157,7 +172,12 @@ Every script shows its options with `--help`.
 | `results/<preset>/<model>/cross_operation/` | transfer matrix with the margin change of every pair | `cross_operation` | no |
 | `results/<preset>/<model>/transfer_stats/` | statistics of the transfer matrix and the relation test | `transfer_stats` | no |
 | `results/<preset>/<model>/dla/` | logit lens and attribution per operation, with the values of every pair | `dla` | no |
+| `results/<preset>/<model>/subnetwork_pruning/` | gates and kept heads per operation, faithfulness, completeness, specificity, overlap | `subnetwork_pruning` | no |
+| `results/<preset>/<model>/pruning_stats/` | bootstrap tests of the kept heads, margin change of every pair | `pruning_stats` | no |
+| `results/<preset>/<model>/coverage/` | pairs, domains and correct answers per analysis | `coverage_report` | no |
 | `results/<preset>/transfer_holm/` | Holm correction of the relation tests over models | `transfer_holm` | no |
+| `results/<preset>/paper_tables/` | the paper's tables as LaTeX and CSV | `paper_tables` | no |
+| `results/<preset>/paper_figures/` | the paper's figures as PDF | `paper_figures` | no |
 
 ## Modules
 
@@ -167,7 +187,8 @@ Every script shows its options with `--help`.
 | `symba/generation` | generate, filter and judge examples, export prompt pairs | [docs/generation.md](docs/generation.md) |
 | `symba/models` | load the models, tokenise prompts, predict labels, extract activations | [docs/models.md](docs/models.md) |
 | `symba/representation` | subspaces of the operations, classification, its tests and controls, selectivity, captured energy, rank sweep | [docs/representation.md](docs/representation.md) |
-| `symba/causal` | steering, its tests, transfer between operations, logit lens and attribution | [docs/causal.md](docs/causal.md) |
+| `symba/causal` | steering, its tests, transfer between operations, logit lens and attribution, head pruning | [docs/causal.md](docs/causal.md) |
+| `symba/visualisation` | the paper's tables and figures, coverage report | [docs/visualisation.md](docs/visualisation.md) |
 
 ## Repository layout
 
@@ -175,14 +196,14 @@ Every script shows its options with `--help`.
 data/             examples and folds
 docs/             one guide per module
 symba/
-  causal/         steering, transfer between operations, logit lens and attribution
+  causal/         steering, transfer between operations, logit lens and attribution, head pruning
   core/           names, settings, seeds, run records, statistics
   data/           loading, checks and folds
   generation/     generation, filter, judge and export, with all prompts
   models/         model loading, tokenising, label predictions and activations
   representation/ subspaces and analyses of the activations
   scripts/        command lines
-  visualisation/  report on the pairs an analysis was evaluated on
+  visualisation/  tables, figures and the coverage report
 ```
 
 ## Citation
