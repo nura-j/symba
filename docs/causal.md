@@ -1,6 +1,6 @@
 # Interventions
 
-This guide describes the analyses that change the activations of the model and measure what happens to its answer. They run the model, preferably on a GPU, and read the activation differences saved by `extract_activations` ([models.md](models.md#activations)) and the folds ([data.md](data.md#folds)).
+This guide describes the analyses that change the activations of the model and measure what happens to its answer, and the attribution of the answer to the layers. They run the model, preferably on a GPU, and read the activation differences saved by `extract_activations` ([models.md](models.md#activations)) and the folds ([data.md](data.md#folds)).
 
 ## Steering
 
@@ -50,6 +50,19 @@ python -m symba.scripts.transfer_holm
 
 `transfer_holm` corrects the p-values of this test over the four models (`--models`) with Holm's method, and writes `results/partial/transfer_holm/transfer_holm.json`. It needs the results of `transfer_stats` for every model.
 
+## Logit lens and attribution
+
+```bash
+python -m symba.scripts.dla --model qwen_1_7b
+```
+
+The command reads the corrupted prompt of the first 20 pairs of each operation (`--max-pairs`; all pairs with `--preset full`), one prompt at a time. These are the first rows of each operation's file, not held-out pairs. Both analyses measure the logit of the corrupted prompt's answer minus the logit of the clean prompt's answer, at the last token:
+
+- the logit lens decodes the residual stream after every layer, with the final normalisation, and gives this margin per layer;
+- the direct logit attribution gives the contribution of the attention and of the MLP of every layer to the margin. Each output is scaled by the normalisation statistics of the last layer's residual stream, which makes the contributions approximately add up to the margin.
+
+`dla/dla_results.json` holds, per operation, the mean curve and the mean contributions, the values of every pair, and the ids of the pairs. Unlike the scoring, the prompts are tokenised with a start token for every model, which changes the input of the two Qwen models.
+
 ## Use in Python
 
 ```python
@@ -72,7 +85,7 @@ print(result["delta_margin_mean"], result["flip_to_target"])
 
 ## Options
 
-The commands have the [options of every script that runs a model](models.md#options) and these:
+The steering commands have the [options of every script that runs a model](models.md#options) and these:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -85,5 +98,11 @@ The commands have the [options of every script that runs a model](models.md#opti
 | `--max-eval-pairs` | 50 (`full`: 0) | held-out pairs per operation that are steered; 0 for all |
 | `--bootstrap-samples` | 10000 | samples of each bootstrap |
 | `--permutations` | 10000 | draws of each permutation and sign-flip test |
+
+`dla` has the options of every script that runs a model and one more:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--max-pairs` | 20 (`full`: 0) | first pairs of each operation that are read; 0 for all |
 
 `steering_stats` always uses the four directions.
