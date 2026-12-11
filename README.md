@@ -8,6 +8,8 @@ Data and code for the paper *Is Inference Mediated by Distinct Semantic Structur
 
 Different changes of meaning can lead to the same inference label. Negating a hypothesis and replacing a word with its antonym both turn entailment into contradiction. The paper asks how much language models encode the operation behind a label, beyond the label.
 
+![Animation of the SYMBA method](symba_method.gif)
+
 The data are 9,814 English examples for natural language inference (NLI). Each example has a premise, a clean hypothesis that the premise entails, and a corrupted hypothesis in which one span is changed by one of six semantic operations:
 
 | Operation | New label | Premise | Change in the hypothesis |
@@ -193,6 +195,7 @@ Every script shows its options with `--help`.
 ## Repository layout
 
 ```text
+symba_method.gif  method animation
 data/             examples and folds
 docs/             one guide per module
 symba/
