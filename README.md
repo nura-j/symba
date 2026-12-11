@@ -19,7 +19,7 @@ The data are 9,814 English examples for natural language inference (NLI). Each e
 | Specification | neutral | The agency issued a permit to the restaurant owner. | The agency issued a **permit** → **building permit**. |
 | Co-hyponymy | neutral | Mina bought a carton of milk at the grocery store on her way home. | Mina bought a carton of **milk** → **juice**. |
 
-The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, the code that generates, filters, judges, checks and loads the data, and the code that loads the four models, measures their accuracy and extracts their activations, the code that analyses the activations, the code that steers the models, attributes their answers to the layers and finds the attention heads behind the effects, and the code that writes the paper's tables and figures.
+The examples come from six domains: science, medicine, law, finance, education and everyday life. The repository contains the examples, the cross-validation folds, the code that generates, filters, judges, checks and loads the data, and the code that loads the four models, measures their accuracy and extracts their activations, the code that analyses the activations, the code that steers the models, attributes their answers to the layers and finds the attention heads behind the effects, and the code that writes the tables and figures of the paper and the thesis.
 
 ## Setup
 
@@ -137,7 +137,7 @@ python -m symba.scripts.subnetwork_pruning --model qwen_1_7b
 python -m symba.scripts.pruning_stats --model qwen_1_7b
 ```
 
-Write the paper's tables and figures from the results of all models, and report the pairs each analysis was evaluated on:
+Write the tables and figures of the paper and the thesis from the results of all models, and report the pairs each analysis was evaluated on:
 
 ```bash
 python -m symba.scripts.paper_tables
@@ -176,8 +176,8 @@ Every script shows its options with `--help`.
 | `results/<preset>/<model>/pruning_stats/` | bootstrap tests of the kept heads, margin change of every pair | `pruning_stats` | no |
 | `results/<preset>/<model>/coverage/` | pairs, domains and correct answers per analysis | `coverage_report` | no |
 | `results/<preset>/transfer_holm/` | Holm correction of the relation tests over models | `transfer_holm` | no |
-| `results/<preset>/paper_tables/` | the paper's tables as LaTeX and CSV | `paper_tables` | no |
-| `results/<preset>/paper_figures/` | the paper's figures as PDF | `paper_figures` | no |
+| `results/<preset>/paper_tables/` | tables of the paper and the thesis as LaTeX and CSV | `paper_tables` | no |
+| `results/<preset>/paper_figures/` | figures of the paper and the thesis as PDF | `paper_figures` | no |
 
 ## Modules
 
@@ -188,7 +188,7 @@ Every script shows its options with `--help`.
 | `symba/models` | load the models, tokenise prompts, predict labels, extract activations | [docs/models.md](docs/models.md) |
 | `symba/representation` | subspaces of the operations, classification, its tests and controls, selectivity, captured energy, rank sweep | [docs/representation.md](docs/representation.md) |
 | `symba/causal` | steering, its tests, transfer between operations, logit lens and attribution, head pruning | [docs/causal.md](docs/causal.md) |
-| `symba/visualisation` | the paper's tables and figures, coverage report | [docs/visualisation.md](docs/visualisation.md) |
+| `symba/visualisation` | tables and figures of the paper and the thesis, coverage report | [docs/visualisation.md](docs/visualisation.md) |
 
 ## Repository layout
 

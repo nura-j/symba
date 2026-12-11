@@ -1,7 +1,8 @@
-"""The paper's tables, as LaTeX and CSV, from the results of all models.
+"""The tables of the paper and the thesis, as LaTeX and CSV, from the results
+of all models.
 
-Each table is written as ``<name>.tex`` (the layout of the paper) and
-``<name>.csv`` (the same numbers). Models whose results are missing are left
+Each table is written as ``<name>.tex`` (the layout of the paper or the
+thesis) and ``<name>.csv`` (the same numbers). Models whose results are missing are left
 out of a table, with a message.
 """
 
@@ -15,6 +16,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from symba.core.config import BaseConfig, option
 from symba.core.constants import DOMAINS, MODELS, OPERATIONS
@@ -49,6 +51,9 @@ class PaperConfig(BaseConfig):
         0.01, "full-model margin change below which pruning ratios are "
               "left out")
     examples: str = option("data/examples.jsonl", "file of the examples")
+    lens_bootstrap: int = option(
+        1000, "bootstrap samples of the intervals around the logit-lens "
+              "curves")
 
 
 class Results:
@@ -69,8 +74,10 @@ class Results:
 
 
 def fixed(value: float, digits: int) -> str:
-    """The value with ``digits`` decimals."""
-    return f"{value:.{digits}f}"
+    """The value with ``digits`` decimals; no sign on a rounded zero."""
+    text = f"{value:.{digits}f}"
+    return text[1:] if text.startswith("-") and not text.strip("-0.") \
+        else text
 
 
 def _dot(value: float, digits: int = 2, short_one: bool = True) -> str:
@@ -544,6 +551,306 @@ def dataset_stats_table(config: PaperConfig) -> Table:
         "tab:dataset_stats", footer=footer)}
 
 
+# Tables of the thesis -------------------------------------------------------
+
+METHOD_NAMES = {"caa": "CAA", "svd": "Sign-aligned SVD",
+                "relation_caa": "Relation CAA",
+                "caa_label_residualised": "Residualised CAA"}
+
+
+THESIS_LABELS = {"resid_post": "", "attn_out": "-attention",
+                 "mlp_out": "-mlp"}
+COMPONENT_TITLES = {"resid_post": "residual stream",
+                    "attn_out": "attention output", "mlp_out": "MLP output"}
+
+
+def _grouped_latex(columns: str, header: List[str],
+                   groups: List[tuple], caption: str, label: str) -> str:
+    """A table with a bold title row before each group of rows."""
+    width = len(header)
+    lines = ["\\begin{table}[htbp]", "\\centering", "\\small",
+             f"\\caption{{{caption}}}", f"\\label{{{label}}}",
+             f"\\begin{{tabular}}{{@{{}}{columns}@{{}}}}", "\\toprule",
+             " & ".join(header) + " \\\\", "\\midrule"]
+    for index, (title, rows) in enumerate(groups):
+        if index:
+            lines.append("\\addlinespace")
+        lines.append(f"\\multicolumn{{{width}}}{{@{{}}l}}"
+                     f"{{\\textbf{{{title}}}}}\\\\")
+        lines += [" & ".join(row) + " \\\\" for row in rows]
+    lines += ["\\bottomrule", "\\end{tabular}", "\\end{table}"]
+    return "\n".join(lines) + "\n"
+
+
+def _interval(point: float, low: float, high: float, digits: int = 3) -> str:
+    """``point [low, high]``, with one more digit when the interval would
+    print as a single value."""
+    if fixed(low, digits) == fixed(high, digits):
+        digits += 1
+    return (f"${fixed(point, digits)}\\ [{fixed(low, digits)}, "
+            f"{fixed(high, digits)}]$")
+
+
+def student_interval(mean: float, std: float, n: int,
+                     level: float = 0.95) -> tuple:
+    """Student-t interval of a mean from its standard deviation."""
+    half = stats.t.ppf((1 + level) / 2, n - 1) * std / np.sqrt(n)
+    return mean - half, mean + half
+
+
+def clopper_pearson(successes: int, n: int, level: float = 0.95) -> tuple:
+    """Exact binomial interval of a rate."""
+    tail = (1 - level) / 2
+    low = stats.beta.ppf(tail, successes, n - successes + 1) \
+        if successes else 0.0
+    high = stats.beta.ppf(1 - tail, successes + 1, n - successes) \
+        if successes < n else 1.0
+    return float(low), float(high)
+
+
+def selectivity_tests_table(results: Results,
+                            component: str) -> Optional[Table]:
+    """Selectivity tests at the best mean-selectivity layer of one
+    component, with Holm over the 18 tests of each model."""
+    groups, records = [], []
+    for model in results.config.models:
+        summary = results.json(model, "selectivity",
+                               "statistics_summary.json")
+        selectivity = results.json(model, "selectivity",
+                                   "selectivity_results.json")
+        if not (summary and selectivity):
+            continue
+        family = summary["families"]["selectivity_best_layer"]
+        layer = family["best"][component]["layer"]
+        rows = []
+        for operation in OPERATIONS:
+            test = selectivity[component][str(layer)][operation]
+            holm = family["holm"][f"{component}/{operation}"]
+            records.append({"model": model, "layer": layer,
+                            "operation": operation, "rho": test["rho"],
+                            "on_n": test["on_n"], "off_n": test["off_n"],
+                            "cohens_d": test["cohens_d"],
+                            "p_raw": holm["p_raw"], "p_holm": holm["p_holm"]})
+            rows.append([OPERATION_NAMES[operation],
+                         f"${fixed(test['rho'], 2)}$",
+                         f"${test['on_n']}/{test['off_n']}$",
+                         f"${fixed(test['cohens_d'], 2)}$",
+                         f"${fixed(holm['p_raw'], 4)}$",
+                         f"${fixed(holm['p_holm'], 4)}$"])
+        groups.append((f"{MODEL_NAMES[model]} (layer {layer})", rows))
+    if not groups:
+        return None
+    return {"name": f"thesis_selectivity_tests_{component}",
+            "records": records,
+            "latex": _grouped_latex(
+                "lrrrrr", ["Operation", "$\\rho$", "$n$ on/off",
+                           "Cohen's $d$", "$p_{\\mathrm{raw}}$",
+                           "$p_{\\mathrm{Holm}}$"], groups,
+                f"Selectivity tests at the best mean-selectivity layer of "
+                f"the {COMPONENT_TITLES[component]}. Holm over the 18 tests "
+                f"of the three components within each model. Layers are "
+                f"zero-based.", "symba:tab:selectivity-tests"
+                + THESIS_LABELS[component])}
+
+
+def _peak(steering: List[Dict], method: str,
+          operation: Optional[str] = None) -> Dict:
+    """Record with the largest forward margin change of a direction."""
+    return max((record for record in steering
+                if record["method"] == method
+                and operation in (None, record["operation"])),
+               key=lambda record: record["delta_margin_mean"])
+
+
+def _peak_interval(record: Dict, tests: Optional[Dict]) -> tuple:
+    """Bootstrap interval of the steering tests when they hold the record's
+    cell; otherwise a Student-t interval from the record (flagged)."""
+    for cell in (tests or {}).get("cells", []):
+        if all(cell[key] == record[key] for key in
+               ("regime", "operation", "layer", "method", "alpha_spec")):
+            boot = cell["bootstrap"]
+            return boot["mean"], boot["ci_lo"], boot["ci_hi"], False
+    low, high = student_interval(record["delta_margin_mean"],
+                                 record["delta_margin_std"],
+                                 record["n_total"])
+    return record["delta_margin_mean"], low, high, True
+
+
+DAGGER_NOTE = ("Margin intervals are percentile bootstrap intervals from "
+               "\\texttt{steering\\_stats}, except for entries marked "
+               "$^{\\dagger}$, Student-$t$ intervals from the saved mean and "
+               "standard deviation, at layers the tests did not cover.")
+
+
+def steering_summary_table(results: Results) -> Optional[Table]:
+    """Best forward margin change per direction type, and the random
+    directions at the cell of the CAA peak."""
+    rows, records = [], []
+    for model in results.config.models:
+        steering = _steering_records(results, model)
+        if not steering:
+            continue
+        best = {method: _peak(steering, method)["delta_margin_mean"]
+                for method in METHOD_NAMES}
+        random = [control["delta_margin_mean"] for control
+                  in _peak(steering, "caa")["random_controls"]]
+        records.append({"model": model, **best,
+                        "random_mean": float(np.mean(random)),
+                        "random_min": float(np.min(random)),
+                        "random_max": float(np.max(random))})
+        rows.append([MODEL_NAMES[model]]
+                    + [_signed(best[method]) for method in METHOD_NAMES]
+                    + [f"{_signed(np.mean(random))} "
+                       f"[{_signed(np.min(random))}, "
+                       f"{_signed(np.max(random))}]"])
+    if not rows:
+        return None
+    strength = results.config.steering_strength
+    return {"name": "thesis_steering_summary", "records": records,
+            "latex": _latex(
+                "lrrrrl", ["Model", "CAA", "SVD", "Generic relation",
+                           "Residualised", "Random at CAA peak [range]"],
+                rows,
+                f"Forward steering at relative strength $s{{=}}{strength}$: "
+                "maximum over layers and operations per direction type; "
+                "mean margin change of the random directions at the cell of "
+                "the CAA peak, with their range.",
+                "symba:tab:steering-summary", resize=True,
+                extra_header="& \\multicolumn{2}{c}{Operation directions} "
+                             "& \\multicolumn{3}{c}{Controls} \\\\\n"
+                             "\\cmidrule(lr){2-3}\\cmidrule(l){4-6}")}
+
+
+def steering_peaks_table(results: Results) -> Optional[Table]:
+    """Peak of each direction type with its interval."""
+    groups, records = [], []
+    for model in results.config.models:
+        steering = _steering_records(results, model)
+        if not steering:
+            continue
+        tests = results.json(model, "steering_stats", "steering_stats.json")
+        rows = []
+        for method, name in METHOD_NAMES.items():
+            record = _peak(steering, method)
+            mean, low, high, student = _peak_interval(record, tests)
+            records.append({"model": model, "method": method,
+                            "operation": record["operation"],
+                            "layer": record["layer"], "mean": mean,
+                            "ci_lo": low, "ci_hi": high,
+                            "student_t": student})
+            rows.append([name, OPERATION_NAMES[record["operation"]],
+                         str(record["layer"]),
+                         _interval(mean, low, high)
+                         + ("\\textsuperscript{$\\dagger$}" if student
+                            else "")])
+        groups.append((MODEL_NAMES[model], rows))
+    if not groups:
+        return None
+    strength = results.config.steering_strength
+    return {"name": "thesis_steering_peaks", "records": records,
+            "latex": _grouped_latex(
+                "llrc", ["Direction", "Operation", "Layer",
+                         "$\\delta m$ [95\\% CI]"], groups,
+                f"Peak forward steering per direction type at "
+                f"$s{{=}}{strength}$. Layers are zero-based. " + DAGGER_NOTE,
+                "symba:tab:steering-control-intervals")}
+
+
+def steering_intervals_table(results: Results) -> Optional[Table]:
+    """CAA peak per operation, with margin and flip-rate intervals."""
+    groups, records = [], []
+    for model in results.config.models:
+        steering = _steering_records(results, model)
+        if not steering:
+            continue
+        tests = results.json(model, "steering_stats", "steering_stats.json")
+        rows = []
+        for operation in OPERATIONS:
+            record = _peak(steering, "caa", operation)
+            mean, low, high, student = _peak_interval(record, tests)
+            n = record["n_eligible"]
+            flips = int(round(record["flip_to_target"] * n)) if n else 0
+            flip_low, flip_high = clopper_pearson(flips, n) if n else (
+                float("nan"), float("nan"))
+            records.append({"model": model, "operation": operation,
+                            "layer": record["layer"], "mean": mean,
+                            "ci_lo": low, "ci_hi": high,
+                            "student_t": student, "flips": flips,
+                            "eligible": n, "flip_ci_lo": flip_low,
+                            "flip_ci_hi": flip_high})
+            rows.append([OPERATION_NAMES[operation], str(record["layer"]),
+                         _interval(mean, low, high)
+                         + ("\\textsuperscript{$\\dagger$}" if student
+                            else ""),
+                         f"${flips}/{n}$",
+                         _interval(flips / n, flip_low, flip_high)
+                         if n else "--"])
+        groups.append((MODEL_NAMES[model], rows))
+    if not groups:
+        return None
+    strength = results.config.steering_strength
+    return {"name": "thesis_steering_intervals", "records": records,
+            "latex": _grouped_latex(
+                "lrcrc", ["Operation", "Layer", "$\\delta m$ [95\\% CI]",
+                          "Flips/$n$", "Flip rate [95\\% CI]"], groups,
+                f"CAA steering peaks at $s{{=}}{strength}$. Layers are "
+                "zero-based. Counts are flips over pairs answered correctly "
+                "without steering; flip-rate intervals are Clopper--Pearson. "
+                + DAGGER_NOTE, "symba:tab:steering-intervals")}
+
+
+def pruning_intervals_table(results: Results) -> Optional[Table]:
+    """Retained head fraction, retention and removal with intervals."""
+    limit = results.config.unstable_effect
+    groups, records = [], []
+    for model in results.config.models:
+        pruning = results.json(model, "subnetwork_pruning",
+                               "subnetwork_pruning.json")
+        tests = results.json(model, "pruning_stats", "pruning_stats.json")
+        if not (pruning and tests):
+            continue
+        rows = []
+        for operation in OPERATIONS:
+            share = pruning["operations"][operation]["retained_fraction"]
+            test = tests["operations"][operation]
+            keep, remove = test["faithfulness_retention"], \
+                test["completeness"]
+            unstable = abs(pruning["full_test_margin_change"][operation]) \
+                < limit
+            records.append({"model": model, "operation": operation,
+                            "head_fraction": share, "unstable": unstable,
+                            **{f"retention_{key}": keep[key]
+                               for key in ("point", "ci_lo", "ci_hi")},
+                            **{f"removal_{key}": remove[key]
+                               for key in ("point", "ci_lo", "ci_hi")}})
+            rows.append([OPERATION_NAMES[operation], f"${fixed(share, 3)}$"]
+                        + (["--", "--"] if unstable else [
+                            _interval(keep["point"], keep["ci_lo"],
+                                      keep["ci_hi"]),
+                            _interval(remove["point"], remove["ci_lo"],
+                                      remove["ci_hi"])]))
+        groups.append((MODEL_NAMES[model], rows))
+    if not groups:
+        return None
+    return {"name": "thesis_pruning_intervals", "records": records,
+            "latex": _grouped_latex(
+                "lccc", ["Operation", "Head fraction",
+                         "Retention [95\\% CI]", "Removal [95\\% CI]"],
+                groups,
+                "Pruning retention and removal with paired percentile "
+                f"bootstrap intervals. Ratios are left out where the "
+                f"full-model margin change is below {limit}.",
+                "symba:tab:pruning-intervals")}
+
+
+THESIS_TABLES = [
+    lambda results: selectivity_tests_table(results, "resid_post"),
+    lambda results: selectivity_tests_table(results, "attn_out"),
+    lambda results: selectivity_tests_table(results, "mlp_out"),
+    steering_summary_table, steering_peaks_table, steering_intervals_table,
+    pruning_intervals_table]
+
+
 RESULT_TABLES = [rq1_table, rq2_table, selectivity_table, recall_table,
                  rank_table, relation_controls_table, baselines_table,
                  steering_table, pruning_table]
@@ -553,7 +860,7 @@ DATA_TABLES = [retained_counts_table, dataset_stats_table]
 def paper_tables(config: PaperConfig, run) -> Dict[str, Any]:
     """Write every table that the available results allow."""
     results = Results(config)
-    tables = [table(results) for table in RESULT_TABLES]
+    tables = [table(results) for table in RESULT_TABLES + THESIS_TABLES]
     tables += [table(config) for table in DATA_TABLES]
     written = []
     for table in tables:

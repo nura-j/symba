@@ -1,4 +1,5 @@
-"""Draw the paper's figures as PDF files from the results of all models."""
+"""Draw the figures of the paper and the thesis as PDF files from the results
+of all models."""
 
 import sys
 

@@ -1,4 +1,5 @@
-"""Write the paper's tables as LaTeX and CSV from the results of all models."""
+"""Write the tables of the paper and the thesis as LaTeX and CSV from the
+results of all models."""
 
 import sys
 

@@ -1,6 +1,6 @@
 # Tables, figures and coverage
 
-This guide describes the commands that turn the results of the four models into the paper's tables and figures, and the report on the pairs each analysis was evaluated on. They read the files that the other commands write under `results/<preset>/<model>/` and need no model.
+This guide describes the commands that turn the results of the four models into the tables and figures of the paper and the thesis, and the report on the pairs each analysis was evaluated on. They read the files that the other commands write under `results/<preset>/<model>/` and need no model.
 
 ## Tables
 
@@ -24,6 +24,18 @@ The command writes each table to `results/<preset>/paper_tables/` twice: `<name>
 | `retained_counts` | examples per operation and domain | `data/examples.jsonl` |
 | `dataset_stats` | words per premise and hypothesis, median (minimum--maximum) | `data/examples.jsonl` |
 
+The command also writes the tables of the thesis that the paper does not have. Tables of the thesis with the same numbers as a paper table (example counts, relation controls, rank sweep) are the paper tables above.
+
+| Table | Content | Results read |
+| --- | --- | --- |
+| `thesis_selectivity_tests_resid_post`, `_attn_out`, `_mlp_out` | per operation at the best selectivity layer of the component: selectivity, pairs of the operation and of the others, Cohen's d, p value, Holm p value over the 18 tests of the model | `selectivity` |
+| `thesis_steering_summary` | best forward margin change per direction type, and the random directions at the cell of the CAA peak: mean and range | `relative_steering` |
+| `thesis_steering_peaks` | operation, layer and margin change with its 95% interval at the peak of each direction type | `relative_steering`, `steering_stats` |
+| `thesis_steering_intervals` | the same for the CAA direction of each operation, with flips over pairs answered correctly and a Clopper–Pearson interval of the flip rate | `relative_steering`, `steering_stats` |
+| `thesis_pruning_intervals` | retained head fraction, retention and removal with their bootstrap intervals | `subnetwork_pruning`, `pruning_stats` |
+
+The intervals of the margin changes are the bootstrap intervals of `steering_stats` when it tested the peak's layer. `steering_stats` tests one layer per operation (see [causal.md](causal.md#tests-of-the-steering)); at another layer the interval is a Student-t interval from the mean and standard deviation that `relative_steering` saved, marked with a dagger.
+
 The best classification layer is the layer of the residual stream with the highest subspace balanced accuracy. The best selectivity layer is the one that `selectivity` records in `statistics_summary.json`. In the paper, the RQ1 and recall rows of Gemma-4B come from the MLP output; `--rq1-components` sets such exceptions as `model:component` pairs (by default `gemma_3_4b_it:mlp_out`).
 
 Pruning ratios are left out, with a dagger, when the full model's margin change on the held-out pairs is below `--unstable-effect` (default 0.01), because a ratio to a near-zero effect is not stable.
@@ -34,16 +46,16 @@ Pruning ratios are left out, with a dagger, when the full model's margin change 
 python -m symba.scripts.paper_figures
 ```
 
-The command writes one PDF per figure to `results/<preset>/paper_figures/`, and `figures.json` with the list of figures, the missing results, and the head counts behind the pruning figure.
+The command writes one PDF per figure to `results/<preset>/paper_figures/`, and `figures.json` with the list of figures, the missing results, and the head counts behind the pruning figure. The figures have the look of the thesis: contradiction operations are drawn with solid lines and neutral ones with dashed lines, and several models are shown in two columns.
 
 | Figure | Content | Results read |
 | --- | --- | --- |
 | `fig_selectivity_profiles.pdf` | selectivity per operation across the layers of the residual stream, log scale | `selectivity` |
-| `fig_transfer_heatmaps.pdf` | margin change over the random baseline when the direction of one operation steers the pairs of another, with the $p$ value of the relation test | `transfer_stats` |
+| `fig_transfer_heatmaps.pdf` | margin change over the random baseline when the direction of one operation steers the pairs of another, on a colour scale centred on zero for each model, with the layer in the title | `transfer_stats`, `cross_operation` |
 | `fig_selectivity_components.pdf` | selectivity per operation across layers for the residual stream, attention outputs and MLP outputs | `selectivity` |
-| `fig_lens_trajectories.pdf` | logit-lens margin per operation across relative depth | `dla` |
+| `fig_lens_trajectories.pdf` | logit-lens margin per operation across relative depth, with pointwise 95% bootstrap intervals that resample whole curves (`--lens-bootstrap` samples, `--seed`) | `dla` |
 | `fig_pruning_head_overlap.pdf` | number of operation subnetworks that keep each attention head | `subnetwork_pruning` |
-| `fig_dla_component_balance.pdf` | summed positive direct attribution of the attention and MLP outputs per operation | `dla` |
+| `fig_dla_component_balance.pdf` | per operation, the sum over layers of the positive mean direct attribution of the attention and MLP outputs | `dla` |
 
 ## Coverage report
 
@@ -73,5 +85,7 @@ if table is not None:
 | `--steering-strength` | 2.0 | relative strength of the steering tables |
 | `--unstable-effect` | 0.01 | full-model margin change below which pruning ratios are left out |
 | `--examples` | `data/examples.jsonl` | file of the examples |
+| `--lens-bootstrap` | 1000 | bootstrap samples of the intervals around the logit-lens curves |
+| `--seed` | 42 | seed of the bootstrap |
 | `--preset` | `partial` | results of the `partial` or `full` preset |
 | `--results-dir` | `results` | folder of the results |

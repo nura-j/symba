@@ -1,4 +1,5 @@
-"""The paper's figures, as PDF files, from the results of all models."""
+"""The figures of the paper and the thesis, as PDF files, from the results of
+all models."""
 
 import logging
 from pathlib import Path
@@ -10,24 +11,31 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
-from matplotlib.colors import BoundaryNorm  # noqa: E402
+from matplotlib.colors import BoundaryNorm, TwoSlopeNorm  # noqa: E402
 from matplotlib.ticker import (FuncFormatter, LogLocator,  # noqa: E402
                                NullFormatter)
 
-from symba.core.constants import COMPONENTS, OPERATIONS  # noqa: E402
+from symba.core.constants import (COMPONENTS, OPERATION_TO_LABEL,  # noqa
+                                  OPERATIONS)
 from symba.visualisation.tables import (  # noqa: E402
     MODEL_NAMES, OPERATION_NAMES, PaperConfig, Results)
 
 log = logging.getLogger("symba")
 
-COLOURS = dict(zip(OPERATIONS, plt.get_cmap("tab10").colors))
+COLOURS = {"negation": "#6D4594", "antonymy": "#416D9B",
+           "quantification": "#3D8271", "abstraction": "#AD6E32",
+           "specification": "#9C4967", "co_hyponyms": "#76743C"}
+# Contradiction operations solid, neutral ones dashed.
+STYLES = {operation: "-" if label == "CONTRADICTION" else "--"
+          for operation, label in OPERATION_TO_LABEL.items()}
 COMPONENT_NAMES = {"resid_post": "residual stream",
                    "attn_out": "attention output", "mlp_out": "MLP output"}
 SHORT_OPERATIONS = {"negation": "Neg", "antonymy": "Ant",
                     "quantification": "Quant", "abstraction": "Abst",
                     "specification": "Spec", "co_hyponyms": "Co-h"}
-plt.rcParams.update({"font.size": 8, "axes.titlesize": 9,
+plt.rcParams.update({"font.size": 8, "axes.titlesize": 9.5,
                      "axes.spines.top": False, "axes.spines.right": False,
+                     "axes.linewidth": 0.6, "axes.edgecolor": "#666666",
                      "pdf.fonttype": 42})
 
 
@@ -64,7 +72,7 @@ def _selectivity_axis(ax, values: Dict[str, Dict], title: str) -> None:
     for operation in OPERATIONS:
         ax.plot([int(layer) for layer in layers],
                 [values[layer][operation]["rho"] for layer in layers],
-                color=COLOURS[operation], lw=1.2,
+                color=COLOURS[operation], ls=STYLES[operation], lw=1.2,
                 label=OPERATION_NAMES[operation])
     ax.axhline(1.0, color="black", ls=":", lw=0.8)
     ax.set_yscale("log")
@@ -72,6 +80,24 @@ def _selectivity_axis(ax, values: Dict[str, Dict], title: str) -> None:
     ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
     ax.yaxis.set_minor_formatter(NullFormatter())
     ax.set_title(title)
+
+
+def _grid(panels: int, height: float):
+    """Two columns of panels; unused panels are hidden."""
+    columns = 2 if panels > 1 else 1
+    rows = (panels + 1) // 2
+    fig, axes = plt.subplots(rows, columns,
+                             figsize=(6.3, height * rows + 0.9),
+                             squeeze=False)
+    for ax in axes.flat[panels:]:
+        ax.set_visible(False)
+    return fig, axes
+
+
+def _limit(largest: float) -> float:
+    """Symmetric colour limit: the largest value rounded up, to one
+    decimal below 1 and to an integer above."""
+    return np.ceil(largest * 10) / 10 if largest < 1 else np.ceil(largest)
 
 
 def selectivity_profiles(results: Results):
@@ -111,18 +137,14 @@ def selectivity_components(results: Results):
 
 
 def transfer_heatmaps(results: Results):
-    """Margin change over the random baseline, source by target operation."""
+    """Margin change over the random baseline, source by target operation,
+    on a symmetric colour scale per model."""
     found = _available(results, "transfer_stats", "transfer_stats.json")
     if not found:
         return None
-    columns = 2 if len(found) > 1 else 1
-    rows = (len(found) + 1) // 2
-    fig, axes = plt.subplots(rows, columns, figsize=(3.2 * columns,
-                                                     2.7 * rows),
-                             squeeze=False)
-    for ax in axes.flat[len(found):]:
-        ax.set_visible(False)
+    fig, axes = _grid(len(found), 2.6)
     labels = [SHORT_OPERATIONS[operation] for operation in OPERATIONS]
+    cmap = plt.get_cmap("RdBu_r").with_extremes(bad="#eeeeee")
     for ax, (model, transfer) in zip(axes.flat, found.items()):
         matrix = np.full((len(OPERATIONS), len(OPERATIONS)), np.nan)
         for cell in transfer["cells"]:
@@ -130,79 +152,111 @@ def transfer_heatmaps(results: Results):
                 matrix[OPERATIONS.index(cell["source_op"]),
                        OPERATIONS.index(cell["target_op"])] = \
                     cell["margin_excess_over_random"]
-        low, high = np.nanmin(matrix), np.nanmax(matrix)
-        image = ax.imshow(np.ma.masked_invalid(matrix), cmap="coolwarm",
-                          vmin=low, vmax=high)
-        number = "{:.1f}" if high > 5 else "{:.2f}"
+        limit = _limit(np.nanmax(np.abs(matrix)))
+        norm = TwoSlopeNorm(vmin=-limit, vcenter=0, vmax=limit)
+        image = ax.imshow(np.ma.masked_invalid(matrix), cmap=cmap,
+                          norm=norm, interpolation="none")
+        digits = 1 if limit > 5 else 2
         for i in range(len(OPERATIONS)):
             for j in range(len(OPERATIONS)):
-                ax.text(j, i, "--" if i == j else number.format(matrix[i, j]),
-                        ha="center", va="center", fontsize=6)
+                if i == j:
+                    ax.text(j, i, "--", ha="center", va="center",
+                            fontsize=6.5, color="#727272")
+                    continue
+                red, green, blue, _ = cmap(norm(matrix[i, j]))
+                dark = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
+                ax.text(j, i, f"{matrix[i, j]:.{digits}f}".replace("-0.00",
+                                                                  "0.00"),
+                        ha="center", va="center", fontsize=6.5,
+                        color="white" if dark else "#202020")
         ax.set_xticks(range(len(labels)), labels)
         ax.set_yticks(range(len(labels)), labels)
         ax.tick_params(length=0)
-        p_value = transfer["same_vs_cross_label"]["p_value_one_sided"]
-        ax.set_title(f"{MODEL_NAMES[model]} "
-                     f"($p={p_value:.4f}$)" if p_value < 0.01 else
-                     f"{MODEL_NAMES[model]} ($p={p_value:.3f}$)")
-        bar = fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04)
-        bar.set_label("margin excess over random")
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+        meta = results.json(model, "cross_operation",
+                            "cross_operation_meta.json")
+        ax.set_title(MODEL_NAMES[model] + (f" (layer {meta['layer']})"
+                                           if meta else ""))
+        bar = fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04,
+                           ticks=[-limit, 0, limit])
+        bar.outline.set_visible(False)
     for ax in axes[-1]:
         ax.set_xlabel("target operation")
     for ax in axes[:, 0]:
         ax.set_ylabel("source operation")
+    fig.suptitle("Margin excess over random", fontsize=9)
     fig.tight_layout()
     return fig
 
 
+def bootstrap_band(curves: np.ndarray, samples: int, seed: int,
+                   level: float = 0.95) -> tuple:
+    """Pointwise percentile interval of the mean curve, resampling whole
+    curves."""
+    generator = np.random.default_rng(seed)
+    rows = generator.integers(0, len(curves), size=(samples, len(curves)))
+    means = curves[rows].mean(axis=1)
+    tail = (1 - level) / 2 * 100
+    return (np.percentile(means, tail, axis=0),
+            np.percentile(means, 100 - tail, axis=0))
+
+
 def lens_trajectories(results: Results):
-    """Logit-lens margin per operation across relative depth."""
+    """Logit-lens margin per operation across relative depth, with pointwise
+    95% bootstrap intervals."""
     found = _available(results, "dla", "dla_results.json")
     if not found:
         return None
-    fig, axes = plt.subplots(1, len(found), figsize=(_width(len(found)), 2.3),
-                             squeeze=False)
-    for ax, (model, attribution) in zip(axes[0], found.items()):
+    fig, axes = _grid(len(found), 2.3)
+    for ax, (model, attribution) in zip(axes.flat, found.items()):
         for operation in OPERATIONS:
-            curve = attribution[operation]["logit_lens_mean"]
-            ax.plot(np.linspace(0, 1, len(curve)), curve, lw=1.2,
-                    color=COLOURS[operation],
+            curves = np.asarray(
+                attribution[operation]["logit_lens_per_example"], float)
+            mean = np.asarray(attribution[operation]["logit_lens_mean"])
+            depth = np.linspace(0, 1, len(mean))
+            low, high = bootstrap_band(curves, results.config.lens_bootstrap,
+                                       results.config.seed)
+            ax.fill_between(depth, low, high, color=COLOURS[operation],
+                            alpha=0.11, linewidth=0)
+            ax.plot(depth, mean, color=COLOURS[operation],
+                    ls=STYLES[operation], lw=1.15,
                     label=OPERATION_NAMES[operation])
-        ax.axhline(0.0, color="black", ls=":", lw=0.8)
+        ax.axhline(0.0, color="#626262", lw=0.65, zorder=0)
+        ax.set_xlim(0, 1)
         ax.set_title(MODEL_NAMES[model])
-        ax.set_xlabel("relative depth")
-    axes[0, 0].set_ylabel("label margin")
-    _row_legend(fig, axes, len(found))
+    for ax in axes[-1]:
+        ax.set_xlabel(r"relative depth, $l/(L-1)$")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("target minus entailment margin")
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
+    _legend(fig, axes, columns=3)
     return fig
 
 
 def dla_component_balance(results: Results):
-    """Summed positive direct attribution of attention and MLP outputs."""
+    """Sum over layers of the positive mean direct attribution of the
+    attention and MLP outputs."""
     found = _available(results, "dla", "dla_results.json")
     if not found:
         return None
-    columns = 2 if len(found) > 1 else 1
-    rows = (len(found) + 1) // 2
-    fig, axes = plt.subplots(rows, columns, figsize=(3.0 * columns,
-                                                     1.9 * rows + 0.3),
-                             squeeze=False)
-    for ax in axes.flat[len(found):]:
-        ax.set_visible(False)
+    fig, axes = _grid(len(found), 2.2)
     positions = np.arange(len(OPERATIONS))
     for ax, (model, attribution) in zip(axes.flat, found.items()):
         for shift, key, name, colour in (
-                (-0.18, "dla_attn_mean", "attention", "tab:blue"),
-                (0.18, "dla_mlp_mean", "MLP", "tab:orange")):
-            ax.bar(positions + shift,
-                   [np.clip(attribution[operation][key], 0, None).sum()
-                    for operation in OPERATIONS], 0.36, color=colour,
-                   label=name)
-        ax.set_xticks(positions, [SHORT_OPERATIONS[operation]
+                (-0.17, "dla_attn_mean", "Attention", "#416D9B"),
+                (0.17, "dla_mlp_mean", "MLP", "#785096")):
+            ax.barh(positions + shift,
+                    [np.clip(attribution[operation][key], 0, None).sum()
+                     for operation in OPERATIONS], 0.30, color=colour,
+                    label=name)
+        ax.set_yticks(positions, [OPERATION_NAMES[operation]
                                   for operation in OPERATIONS])
+        ax.invert_yaxis()
         ax.set_title(MODEL_NAMES[model])
-    for ax in axes[:, 0]:
-        ax.set_ylabel("summed positive DLA")
-    fig.tight_layout(rect=(0, 0.08, 1, 1))
+        ax.grid(axis="x", color="#DEDEDE", lw=0.45)
+        ax.set_axisbelow(True)
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     _legend(fig, axes)
     return fig
 
