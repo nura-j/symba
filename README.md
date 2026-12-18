@@ -155,6 +155,7 @@ Every script shows its options with `--help`.
 | --- | --- | --- | --- |
 | `data/examples.jsonl` | the 9,814 examples | `build_examples` | yes |
 | `data/splits/` | five folds per model | `create_splits` | yes |
+| `data/clean_data/` | examples after the data audit, one folder per operation; see [docs/data_audit.md](docs/data_audit.md) | the data audit | yes |
 | `data/pairs/` | prompt pairs per model and operation | `export_pairs` | no |
 | `data/generation/` | candidates, accepted and rejected examples, API replies | `generate_examples` | no |
 | `data/judged/` | verdicts, accepted and rejected examples | `judge_examples` | no |
@@ -196,8 +197,8 @@ Every script shows its options with `--help`.
 
 ```text
 symba_method.gif  method animation
-data/             examples and folds
-docs/             one guide per module
+data/             examples, folds and the audited clean data
+docs/             one guide per module, and the data audit
 symba/
   causal/         steering, transfer between operations, logit lens and attribution, head pruning
   core/           names, settings, seeds, run records, statistics
@@ -212,16 +213,17 @@ symba/
 ## Citation
 
 ```bibtex
-@misc{aljaafari2026symba,
-  title  = {Is Inference Mediated by Distinct Semantic Structures in LLMs? A Mechanistic Interpretation},
-  author = {Aljaafari, Nura and Valentino, Marco and Freitas, Andr{\'e}},
-  year   = {2026},
-  url    = {https://github.com/nura-j/symba}
+@article{aljaafari2026inference,
+  title={Is Inference Mediated by Distinct Semantic Structures in LLMs? A Mechanistic Interpretation},
+  author={Aljaafari, Nura and Valentino, Marco and Freitas, Andr{\'e}},
+  journal={arXiv preprint arXiv:2605.25520},
+  year={2026},
+  url={https://arxiv.org/abs/2605.25520}
 }
 ```
 
 ## License
-
+This project is licensed under the GNU General Public License v3.0.
 
 ## Contact
 
