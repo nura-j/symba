@@ -12,6 +12,7 @@ __pycache__/
 /data/generation/
 /data/judged/
 /data/activation_cache/
+/logs/
 
 # Local only
 /tests/
