@@ -47,6 +47,9 @@ class PruningConfig(BaseConfig):
     batch_pairs: int = option(8, "training pairs per step")
     micro_batch_pairs: int = option(4, "pairs per backward pass within a "
                                        "step (memory only)")
+    split_backward: bool = option(
+        False, "run the backward pass of the corrupted and of the clean "
+               "prompts one after the other (memory only)")
     lr: float = option(0.05, "learning rate of the gates")
     reg_lr: float = option(0.05, "learning rate of the Lagrange "
                                  "multipliers")
@@ -256,7 +259,10 @@ def train_head_gates(model, pairs: pd.DataFrame, config: PruningConfig
     changes, plus the sparsity penalty. Each step uses a random subset of
     the pairs; the backward pass runs in parts of ``micro_batch_pairs``
     pairs with the same gate sample, which gives the same gradient as one
-    pass.
+    pass. With ``split_backward`` the margins are first computed without
+    gradients, and the corrupted and the clean prompts then get a backward
+    pass each, weighted by the derivative of the loss: the same gradient,
+    with one forward pass held in memory instead of two.
     """
     import torch
     device = next(model.parameters()).device
@@ -295,13 +301,28 @@ def train_head_gates(model, pairs: pd.DataFrame, config: PruningConfig
                 part = chosen[start:start + config.micro_batch_pairs]
                 args = ([tokens["op"][i] for i in part],
                         [tokens["ent"][i] for i in part], config.batch_size)
-                change = (batch_margins(model, [corrupted[i] for i in part],
-                                        *args, grad=True)
-                          - batch_margins(model, [clean[i] for i in part],
-                                          *args, grad=True)).float()
-                loss = ((change - reference[part]) ** 2).sum() / (
-                    len(chosen) * scale)
-                loss.backward()
+                prompts = ([corrupted[i] for i in part],
+                           [clean[i] for i in part])
+                if config.split_backward:
+                    with torch.no_grad():
+                        change = (batch_margins(model, prompts[0], *args)
+                                  - batch_margins(model, prompts[1],
+                                                  *args)).float()
+                        gap = change - reference[part]
+                        loss = (gap ** 2).sum() / (len(chosen) * scale)
+                        weight = 2 * gap / (len(chosen) * scale)
+                    for sign, texts in ((1.0, prompts[0]), (-1.0, prompts[1])):
+                        margins = batch_margins(model, texts, *args,
+                                                grad=True).float()
+                        (sign * weight * margins).sum().backward()
+                else:
+                    change = (batch_margins(model, prompts[0], *args,
+                                            grad=True)
+                              - batch_margins(model, prompts[1], *args,
+                                              grad=True)).float()
+                    loss = ((change - reference[part]) ** 2).sum() / (
+                        len(chosen) * scale)
+                    loss.backward()
                 task_loss += float(loss)
             if leaf.grad is not None:
                 sample.backward(leaf.grad)

@@ -133,6 +133,7 @@ The steering commands have the [options of every script that runs a model](model
 | `--steps` | 1500 | training steps per operation |
 | `--batch-pairs` | 8 | training pairs per step |
 | `--micro-batch-pairs` | 4 | pairs per backward pass within a step; changes only the memory used |
+| `--split-backward` | off | backward pass of the corrupted and of the clean prompts one after the other, after a pass without gradients; changes only the memory used |
 | `--lr` | 0.05 | learning rate of the gates |
 | `--reg-lr` | 0.05 | learning rate of the penalty's multipliers |
 | `--target-sparsity` | 0.9 | share of heads to close |
